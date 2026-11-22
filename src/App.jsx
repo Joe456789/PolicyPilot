@@ -77,6 +77,8 @@ function GameApp() {
   const [planTab, setPlanTab] = useState('cover') // 打開規劃視窗時先停在哪個分頁
   const [busy, setBusy] = useState(false)
   const [sceneReady, setSceneReady] = useState(false)
+  // 雙骰:第一件事處理完先關掉事件卡,等玩家自己按「再擲一次」
+  const [bonusWait, setBonusWait] = useState(false)
   const [yearOpen, setYearOpen] = useState(false)
   const [coach, setCoach] = useState(false)
   const [aiText, setAiText] = useState(null)
@@ -241,6 +243,7 @@ function GameApp() {
     setStage(null)
     setAiText(null)
     setSceneReady(false)
+    setBonusWait(false)
     setYearOpen(false)
     setRanks(null)
     setFresh([])
@@ -333,6 +336,7 @@ function GameApp() {
         commit(0, botPlan(cur, persona, { keep: true }))
         return onRoll()
       }
+      if (bonusWait && canRollAgain(cur)) return onRollAgain()
       if (cur.phase === 'scene' && sceneReady) {
         if (cur.scene.kind === 'minigame') return onMinigameDone({ stars: botStars(cur, persona) })
         return onChoose(botChoose(cur, persona))
@@ -341,7 +345,7 @@ function GameApp() {
       if (cur.phase === 'result') { if (!hasMinor(cur) && !canRollAgain(cur)) setAuto((a) => a && { ...a, left: a.left - 1 }); return onContinue() }
     }, wait)
     return () => clearTimeout(id)
-  }, [auto, demo?.paused, screen, g, busy, sceneReady, yearOpen, stage, planOpen, askOpen, botFast]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auto, demo?.paused, screen, g, busy, sceneReady, bonusWait, yearOpen, stage, planOpen, askOpen, botFast]) // eslint-disable-line react-hooks/exhaustive-deps
   // 展示模式:先播開場運鏡(2D 棋盤沒有運鏡,直接開始)
   useEffect(() => {
     if (!demo || demo.introDone || screen !== 'game') return undefined
@@ -456,6 +460,7 @@ function GameApp() {
   async function onRollAgain() {
     if (rolling.current || !canRollAgain(human())) return
     rolling.current = true
+    setBonusWait(false)
     setBusy(true)
     try {
       setSceneReady(false)
@@ -559,8 +564,13 @@ function GameApp() {
 
   async function onContinue() {
     if (claimPending(human())) return // 理賠還沒申請
-    // 雙骰獎勵:先再擲一次
-    if (canRollAgain(human())) return onRollAgain()
+    // 雙骰獎勵:先關掉這張事件卡,等玩家按「再擲一次」
+    if (canRollAgain(human())) {
+      setBonusWait(true)
+      setAiText(null)
+      boardRef.current?.setActiveTile(null)
+      return
+    }
     // 年度大事之後,還有這一年的小事就先處理
     if (hasMinor(human())) {
       const nm = nextMinor(human())
@@ -737,7 +747,8 @@ function GameApp() {
     return m
   }, [players])
   const quests = useMemo(() => (g ? evalQuests(g) : []), [g])
-  const showScene = scene && g && ((g.phase === 'scene' && sceneReady) || g.phase === 'result')
+  const waitBonus = bonusWait && !!g && canRollAgain(g)
+  const showScene = scene && g && !waitBonus && ((g.phase === 'scene' && sceneReady) || g.phase === 'result')
   const tokenPlayers = useMemo(() => players.map((p) => ({ look: p.look, name: p.name, pos: p.s.pos || 0 })), [gameKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleMute() {
@@ -784,9 +795,13 @@ function GameApp() {
     )
   }
 
+  const rollButton = waitBonus
+    ? <button className="btn primary big" onClick={onRollAgain} disabled={busy || !!auto} aria-label={t('雙骰!再擲一次')}><Dices size={22} aria-hidden /> {t('雙骰!再擲一次')}</button>
+    : <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
+
   const centerSlot = (
     <div className="center-actions">
-      <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
+      {rollButton}
     </div>
   )
 
@@ -827,7 +842,7 @@ function GameApp() {
             <Popups items={popups} />
             {use3d && (
               <div className="action-bar">
-                <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
+                {rollButton}
                 <button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button>
                 <button className="btn big2" onClick={() => setAskOpen(true)} disabled={busy}><MessageCircle size={18} aria-hidden /> {t('問理專')}</button>
               </div>
@@ -880,7 +895,7 @@ function GameApp() {
         />
       )}
       {showScene && scene.kind === 'minigame' && g.phase === 'scene' && <MiniGameModal key={scene.defId + g.turn} game={scene.base.game} s={g} onDone={onMinigameDone} />}
-      {showScene && !(scene.kind === 'minigame' && g.phase === 'scene') && <SceneModal scene={scene} tips={coach && g.phase === 'scene' ? coachScene(g, scene) : null} phase={g.phase} onChoose={onChoose} onContinue={onContinue} aiTag={!!aiText} loadingAi={loadingAi} claim={g.phase === 'result' ? g.claim : null} onFileClaim={onFileClaim} />}
+      {showScene && !(scene.kind === 'minigame' && g.phase === 'scene') && <SceneModal scene={scene} tips={coach && g.phase === 'scene' ? coachScene(g, scene) : null} phase={g.phase} onChoose={onChoose} onContinue={onContinue} aiTag={!!aiText} loadingAi={loadingAi} claim={g.phase === 'result' ? g.claim : null} onFileClaim={onFileClaim} continueLabel={g.phase === 'result' && canRollAgain(g) ? t('繼續 → 準備再擲一次') : undefined} />}
       <Tutorial enabled={g.turn === 0 && !params.get('auto') && !params.get('notut') && !demo} planOpen={planOpen} />
       {yearOpen && <YearModal s={g} onNext={onYearNext} last={g.phase === 'ended'} />}
       <FxLayer />

@@ -494,4 +494,5 @@ export default {
   "教育訓練用:先做 1 分鐘觀念前測": "For training: take the 1-minute pre-test first",
   "嗯,你這樣解釋我聽得懂。": "OK, the way you explain it makes sense to me.",
   "表現很好!下次挑戰需求更複雜的客戶,例如風險屬性保守的退休族": "Great job! Next time try a client with more complex needs, such as a conservative retiree",
+  "繼續 → 準備再擲一次": "Continue → get ready to roll again",
 }

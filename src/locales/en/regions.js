@@ -49,7 +49,7 @@ export default {
   '雙骰!{a} + {b}': 'Doubles! {a} + {b}',
   '這件事結束後可以再擲一次': 'You can roll again after this',
   '雙骰再擲': 'Doubles bonus roll',
-  '擲兩顆骰子:走到哪一格,今年就發生那件事;擲出相同點數(雙骰)可以再擲一次。': 'Roll two dice: the tile you land on decides what happens this year; roll doubles and you get to roll again.',
+  '擲兩顆骰子:走到哪一格,今年就發生那件事;擲出相同點數(雙骰),這件事處理完後可以再擲一次。': 'Roll two dice: the tile you land on decides what happens this year; roll doubles and, once that event is done, you roll again.',
   '北部': 'North',
   '中部': 'Central',
   '南部': 'South',
