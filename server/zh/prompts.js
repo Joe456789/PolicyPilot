@@ -126,6 +126,8 @@ export function roleplayReviewPrompt({ client, history, score }) {
 ${chat(history)}
 評分:總分 ${score.total}/100;${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join('、')}
 規則註記:${score.notes.join(';') || '無'}
-要求:具體、友善,指出哪一句可以怎麼改;不可保證收益、不可施壓成交、不可推薦真實存在的保險公司或商品名稱。
+系統檢索到的相關法規摘要(只能引用這些,不可自己編造條號或法規):
+${(score.regs || []).map((r) => `- ${r.src}(${r.title}):${r.text}`).join('\n') || '無'}
+要求:具體、友善,指出哪一句可以怎麼改;有違規時,在 improve 裡點出對應的法規名稱;不可保證收益、不可施壓成交、不可推薦真實存在的保險公司或商品名稱。
 輸出 JSON:{"strengths": [string, string](各 30 字內), "improve": [string, string](各 45 字內), "betterLine": string(示範一句更好的說法,60~100 字)}`
 }

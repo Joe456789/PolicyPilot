@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS } from '../game/roleplay.js'
-import { addTraining } from '../training.js'
+import { addTraining, loadTraining } from '../training.js'
+import { recommendNext } from '../game/adaptive.js'
 import { ai } from '../ai.js'
 import { sfx } from '../sfx.js'
-import { t } from '../i18n.js'
+import { t, getLang } from '../i18n.js'
 
 // AI 客戶對練:你是理專,客戶由 Gemini 扮演(沒有 AI 時用離線規則)。
 // 客戶「這一句要表達什麼」與分數都由規則決定(src/game/roleplay.js),AI 只負責把話說得像真人。
@@ -17,6 +18,7 @@ export default function RoleplayCenter({ game, initialClient, aiOn, onClose, onS
 function ClientPicker({ game, onPick, onClose }) {
   const mine = game ? clientFromGame(game) : null
   const list = mine ? [mine, ...CLIENT_LIST] : CLIENT_LIST
+  const next = recommendNext(loadTraining().roleplay)
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={t('AI 客戶對練')} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal rp-pick">
@@ -27,6 +29,13 @@ function ClientPicker({ game, onPick, onClose }) {
           </div>
           <button className="btn" onClick={onClose}>{t('關閉')}</button>
         </header>
+        {next.client && (
+          <div className="rp-next">
+            <span>🎯 <b>{t('推薦你下一個練習')}</b>:{t(next.client.name)} · {t(next.client.title)}</span>
+            <small>{next.reason}</small>
+            <button className="btn primary small" onClick={() => { sfx.click(); onPick(next.client) }}>{t('開始')}</button>
+          </div>
+        )}
         <ul className="rp-clients">
           {list.map((c) => (
             <li key={c.id}>
@@ -58,7 +67,41 @@ const payload = (c) => ({
   facts: c.facts.map((f) => t(f.text)), needs: (c.needs || []).map((n) => t(n.label)),
 })
 
+// 語音:瀏覽器內建的語音辨識(說話輸入)與語音合成(讀出客戶的話);不支援的瀏覽器就不顯示按鈕
+const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
+const voiceLang = () => (getLang() === 'en' ? 'en-US' : 'zh-TW')
+function speak(text) {
+  if (!canSpeak || !text) return
+  try {
+    window.speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = voiceLang()
+    u.rate = 1.05
+    window.speechSynthesis.speak(u)
+  } catch { /* 忽略 */ }
+}
+const TTS_KEY = 'policypilot.rp.tts'
+
 function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
+  const [tts, setTts] = useState(() => { try { return localStorage.getItem(TTS_KEY) === '1' } catch { return false } })
+  const [listening, setListening] = useState(false)
+  const recRef = useRef(null)
+  const toggleTts = () => { const v = !tts; setTts(v); try { localStorage.setItem(TTS_KEY, v ? '1' : '0') } catch { /* 忽略 */ } if (!v && canSpeak) window.speechSynthesis.cancel() }
+  function toggleMic() {
+    if (!SR) return
+    if (listening) { recRef.current?.stop(); return }
+    const rec = new SR()
+    rec.lang = voiceLang()
+    rec.interimResults = false
+    rec.onresult = (e) => { const said = [...e.results].map((r) => r[0].transcript).join(''); setInput((x) => (x ? x + ' ' : '') + said) }
+    rec.onend = () => setListening(false)
+    rec.onerror = () => setListening(false)
+    recRef.current = rec
+    setListening(true)
+    try { rec.start() } catch { setListening(false) }
+  }
+  useEffect(() => () => { try { recRef.current?.stop(); if (canSpeak) window.speechSynthesis.cancel() } catch { /* 忽略 */ } }, [])
   const [session, setSession] = useState(() => newSession(client))
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,6 +121,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
     const voiced = aiOn ? await ai.roleplay({ client: payload(client), history: session.msgs.slice(-12), advisor: said, plan: reply, trust: next.trust }) : null
     setBusy(false)
     setSession({ ...next, msgs: [...withoutReply, { role: 'client', text: voiced?.reply || reply, ai: !!voiced }] })
+    if (tts) speak(voiced?.reply || reply)
     if (next.trust < session.trust - 10) sfx.bad?.()
   }
 
@@ -95,7 +139,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
     if (!aiOn) return
     const out = await ai.roleplayReview({
       client: payload(client), history: session.msgs,
-      score: { total: score.total, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes) },
+      score: { total: score.total, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
     })
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
@@ -158,6 +202,8 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
                 placeholder={t('用理專的身分回應客戶…(Enter 送出,Shift+Enter 換行)')} aria-label={t('你要對客戶說的話')} />
               <div className="rp-actions">
+                {SR && <button className={`btn ${listening ? 'on rec' : ''}`} type="button" onClick={toggleMic} disabled={session.done} aria-pressed={listening} title={t('用說的回應客戶')}>{listening ? '⏺ ' + t('聆聽中…') : '🎤 ' + t('語音輸入')}</button>}
+                {canSpeak && <button className={`btn ${tts ? 'on' : ''}`} type="button" onClick={toggleTts} aria-pressed={tts} title={t('朗讀客戶說的話')}>{tts ? '🔊' : '🔈'} {t('朗讀')}</button>}
                 <button className="btn primary" type="submit" disabled={busy || !input.trim() || session.done}>{t('送出')}</button>
                 <button className="btn" type="button" onClick={finish} disabled={busy || session.turn === 0}>{t('結束並評分')}</button>
               </div>
@@ -194,6 +240,15 @@ function Result({ score, feedback, aiTag, loading }) {
         {feedback.improve.map((x, i) => <p key={'i' + i} className="warn">→ {x}</p>)}
         <blockquote><b>{t('示範說法')}</b>{feedback.betterLine}</blockquote>
       </div>
+      {score.regs?.length > 0 && (
+        <div className="rp-regs">
+          <h4>📚 {t('相關法規(系統檢索)')}</h4>
+          {score.regs.map((r) => (
+            <div key={r.id} className="rp-reg"><b>{r.src}・{r.title}</b><p>{r.text}</p></div>
+          ))}
+          <small className="muted">{t('教學摘要,實際以主管機關公告條文為準。')}</small>
+        </div>
+      )}
     </section>
   )
 }

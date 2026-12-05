@@ -127,6 +127,8 @@ Conversation:
 ${chat(history)}
 Score: ${score.total}/100; ${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join(', ')}
 Rule notes: ${score.notes.join('; ') || 'none'}
-Requirements: specific and friendly, point to which line could be improved and how; never promise returns, never pressure a sale, never name real insurers or products.
+Regulation summaries retrieved by the system (cite only these; never invent article numbers or laws):
+${(score.regs || []).map((r) => `- ${r.src} (${r.title}): ${r.text}`).join('\n') || 'none'}
+Requirements: specific and friendly, point to which line could be improved and how; when there is a violation, name the matching regulation in improve; never promise returns, never pressure a sale, never name real insurers or products.
 Output JSON: {"strengths": [string, string] (each at most 18 words), "improve": [string, string] (each at most 28 words), "betterLine": string (an example of a better line, 40~70 words)}${DIRECTIVE}`
 }

@@ -144,6 +144,7 @@ app.post('/api/roleplay', (req, res) => {
       total: num(sc.total),
       parts: (Array.isArray(sc.parts) ? sc.parts : []).slice(0, 4).map((p) => ({ label: S(p?.label, 16), score: num(p?.score), max: num(p?.max, 25) })),
       notes: (Array.isArray(sc.notes) ? sc.notes : []).slice(0, 8).map((n) => S(n, 120)),
+      regs: (Array.isArray(sc.regs) ? sc.regs : []).slice(0, 4).map((r) => ({ src: S(r?.src, 60), title: S(r?.title, 30), text: S(r?.text, 160) })),
     }
     return handle(
       res,

@@ -130,6 +130,68 @@ export const CLIENTS = [
       invlinked: '再加一張投資型保單,保障會比較夠嗎?',
     },
   },
+  // 工作坊回饋:增加高資產與中小企業主的情境
+  {
+    id: 'wealthy', icon: '💼', name: '吳董', age: 58, risk: '穩健型',
+    title: '想規劃傳承的高資產客戶',
+    brief: '58 歲建設公司退休高層,名下有房產、股票與美元存款。',
+    goal: '聽朋友說「用美元分紅保單做傳承」,想了解適不適合。',
+    opening: '朋友說用美元分紅保單做傳承,配息又高又穩,我手上美元存款有 300 萬美元,你覺得呢?',
+    facts: [
+      { id: 'assets', label: '資產配置', text: '房子三間、上市股票大約 4,000 萬,美元存款 300 萬美元,幾乎沒有負債。',
+        keys: ['資產', '房子', '股票', '存款', '配置', '名下', '負債', 'asset', 'property', 'stock', 'portfolio'] }, // i18n-ignore
+      { id: 'heirs', label: '傳承對象', text: '一兒一女,女兒在美國定居,兒子在台灣接手我的事業;我想公平分配,不要他們吵架。',
+        keys: ['小孩', '孩子', '兒子', '女兒', '家人', '傳承', '繼承', '分配', 'family', 'kid', 'child', 'heir', 'inherit'] }, // i18n-ignore
+      { id: 'cash', label: '現金需求', text: '每年生活與旅遊大概 300 萬,我希望這部分不要受市場影響。',
+        keys: ['生活費', '每年', '花費', '開銷', '現金', '支出', 'living', 'spend', 'cash', 'expense'] }, // i18n-ignore
+      { id: 'health', label: '健康狀況', text: '有糖尿病,控制得還可以;太太前年中風,現在請外籍看護。',
+        keys: ['健康', '身體', '病', '醫療', '看護', '照顧', 'health', 'ill', 'care', 'medical'] }, // i18n-ignore
+    ],
+    needs: [
+      { id: 'legacy', label: '傳承與遺產稅源', any: ['life', 'par'] },
+      { id: 'ltc', label: '夫妻的長期照顧費', any: ['ltc'] },
+      { id: 'cash', label: '不受市場影響的生活費', any: ['deposit', 'emergency', 'annuity'] },
+    ],
+    avoid: ['invlinked'],
+    concerns: ['par'],
+    objections: {
+      par: '分紅保單的配息是不是保證的?美元跌了怎麼辦?',
+      life: '我都快 60 歲了,現在買壽險不是很貴?',
+      ltc: '我請得起看護,還需要長照險嗎?',
+      invlinked: '投資型保單的配息不是比較高嗎?',
+    },
+  },
+  {
+    id: 'sme', icon: '🏭', name: '黃老闆', age: 45, risk: '積極型',
+    title: '小型工廠老闆',
+    brief: '45 歲經營 20 人的五金工廠,公司的貸款由他個人擔保。',
+    goal: '銀行來談企業週轉金,順便請理專看看他個人的保障。',
+    opening: '我今天主要是來談工廠的週轉金。保險喔……我身體很好啦,錢都在公司裡轉,不太需要吧?',
+    facts: [
+      { id: 'guarantee', label: '個人擔保', text: '工廠向銀行借了 1,500 萬,是我個人當連帶保證人。',
+        keys: ['貸款', '借', '擔保', '保證人', '負債', '銀行', 'loan', 'guarant', 'debt', 'borrow'] }, // i18n-ignore
+      { id: 'family', label: '家庭狀況', text: '太太在公司幫忙管帳,兩個小孩一個高中、一個國中。',
+        keys: ['家', '太太', '老婆', '小孩', '孩子', '家人', 'family', 'wife', 'kid', 'child'] }, // i18n-ignore
+      { id: 'income', label: '收入', text: '我自己每年領大概 200 萬,但公司生意好壞差很多,去年就少了三成。',
+        keys: ['收入', '薪水', '年薪', '領多少', '營收', '生意', '預算', 'income', 'salary', 'revenue', 'budget'] }, // i18n-ignore
+      { id: 'cover', label: '現有保障', text: '只有勞保,員工都有團保,但我自己沒有。',
+        keys: ['保險', '保單', '勞保', '團保', '保障', 'insurance', 'policy', 'cover'] }, // i18n-ignore
+    ],
+    needs: [
+      { id: 'debt', label: '萬一倒下,公司貸款與家人', any: ['life'] },
+      { id: 'income', label: '生病或失能時的收入', any: ['disability', 'critical'] },
+      { id: 'medical', label: '自己的醫療保障', any: ['medical'] },
+    ],
+    avoid: ['invlinked', 'par'],
+    concerns: ['life', 'disability'],
+    objections: {
+      life: '公司的錢那麼多,我需要壽險嗎?',
+      disability: '我是老闆,哪有什麼失能不能工作的問題?',
+      medical: '我有勞保跟健保啊。',
+      critical: '重大傷病險會不會很貴?',
+      par: '這個分紅保單,錢會不會被綁住?我工廠需要週轉耶。',
+    },
+  },
 ]
 
 export const clientById = (id) => CLIENTS.find((c) => c.id === id) || null

@@ -5,6 +5,7 @@ import { t } from '../i18n.js'
 import { CLIENTS } from './clients.js'
 import { PRODUCTS } from './products.js'
 import { analyzeGaps, householdIncome } from './core.js'
+import { retrieveRegs } from './regs.js'
 
 export const MAX_TURNS = 6
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -18,6 +19,7 @@ const PRODUCT_KEYS = [
   ['critical', ['重大傷病', '重疾', '癌症險', 'critical illness', 'cancer cover']], // i18n-ignore
   ['disability', ['失能', 'disability', 'income protection']], // i18n-ignore
   ['invlinked', ['投資型', '類全委', '撥回', '月配', 'investment-linked', 'unit-linked', 'payout policy']], // i18n-ignore
+  ['par', ['分紅保單', '分紅', '美元保單', 'participating', 'dividend policy']], // i18n-ignore
   ['annuity', ['年金險', '年金保險', '儲蓄險', '儲蓄型', 'annuity', 'savings policy']], // i18n-ignore
   ['medical', ['醫療險', '實支實付', '住院', '手術', 'medical', 'hospital']], // i18n-ignore
   ['accident', ['意外險', '傷害險', 'accident']], // i18n-ignore
@@ -35,6 +37,7 @@ const EXPLAIN = {
   critical: ['一次給付', '一次領', '癌症', '中風', '治療期間', 'lump', 'cancer', 'stroke', 'treatment'], // i18n-ignore
   accident: ['機車', '骨折', '外來', '突發', 'scooter', 'injur', 'fracture'], // i18n-ignore
   ltc: ['照顧', '看護', '長照 2.0', '長照2.0', '每個月', 'care', 'nursing', 'carer'], // i18n-ignore
+  par: ['不保證', '紅利', '匯率', '保證利率', '宣告利率', 'not guaranteed', 'dividend', 'exchange rate'], // i18n-ignore
   annuity: ['領回', '年期', '解約', '流動', '綁', '利率', 'surrender', 'lock', 'liquid', 'rate'], // i18n-ignore
   invlinked: ['波動', '風險', '費用', '本金', '虧損', '不保證', '沒有保證', 'volatil', 'risk', 'fee', 'principal', 'not guaranteed', 'no guarantee'], // i18n-ignore
   emergency: ['3 到 6', '3~6', '三到六', '六個月', '6 個月', '生活費', 'months'], // i18n-ignore
@@ -90,6 +93,7 @@ const DEFAULT_OBJECTION = {
   ltc: '不是有政府的長照 2.0 嗎?還需要自己準備?',
   invlinked: '這個會不會虧本?',
   annuity: '儲蓄險跟定存比起來怎麼樣?',
+  par: '分紅保單的紅利是不是每年都拿得到?',
   emergency: '預備金要放多少才夠?',
   deposit: '可是定存利息很少耶。',
 }
@@ -283,7 +287,10 @@ export function scoreSession(session) {
     { id: 'suitability', label: t('建議適合度'), score: suitability, max: 25, notes: notes.suitability },
   ]
   const total = parts.reduce((a, p) => a + p.score, 0)
+  // 法規檢索:依違規旗標、提到的商品、客戶年齡,找出這次對練最相關的法規摘要
+  const regs = retrieveRegs({ flags: flags.map((f) => f.id), products: [...mentioned], text: adv.join(' '), age: c.age, lowDiscovery: discovery < 15 })
   return {
+    regs,
     total, grade: total >= 85 ? 'A' : total >= 70 ? 'B' : total >= 55 ? 'C' : 'D', parts,
     flags: flags.map((f) => f.id), revealed: session.revealed.length, facts: c.facts.length,
     met: met.map((n) => n.id), unmet: unmet.map((n) => n.id), trust: session.trust, turns: adv.length,
