@@ -25,6 +25,7 @@ export function addTraining(kind, row) {
   const rec = loadTraining()
   rec[kind] = [{ at: Date.now(), ...row }, ...rec[kind]].slice(0, 60)
   save(rec)
+  try { window.dispatchEvent(new Event('pp-training')) } catch { /* 測試環境沒有 window */ }
   return rec
 }
 

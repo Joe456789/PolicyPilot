@@ -412,7 +412,29 @@ export const MILESTONE_DEFS = [
     id: 'baby', icon: '👶', title: '新生命報到', w: 3.2,
     req: (s) => !!s.partner && s.dependents < 3 && s.age <= 42 && s.turn >= 3,
     story: '家裡迎來新成員!開心之餘,責任也更重了,記得重新檢視保障。',
-    choices: [{ label: '迎接新生命', hint: '一次性花費 10 萬,每年支出 +18 萬', special: 'baby' }],
+    choices: [
+      { label: '迎接新生命', hint: '一次性花費 10 萬,每年支出 +18 萬', special: 'baby' },
+      { label: '再等等,先把財務準備好', hint: '這次先不生,之後還有機會' },
+    ],
+  },
+  // 工作坊回饋:結婚、生小孩用「隨機事件卡」出現,但要不要由玩家決定
+  {
+    id: 'marriage_push', icon: '👴', title: '老爸逼婚', w: 2.2, once: true,
+    req: (s) => !s.partner && s.age >= 27 && s.age <= 40 && s.turn >= 2,
+    story: '過年回家,老爸說:「你都幾歲了還不結婚?」還幫你安排了相親。對方人很好,聊得也不錯。',
+    choices: [
+      { label: '交往看看,決定結婚', hint: '婚禮約 30 萬,家庭支出增加,但多一份收入', special: 'marry' },
+      { label: '謝謝老爸,我想照自己的步調', hint: '家裡氣氛有點僵,心情 -5', fx: { health: -5 } },
+    ],
+  },
+  {
+    id: 'baby_push', icon: '👵', title: '長輩催生', w: 1.8, once: true,
+    req: (s) => !!s.partner && s.dependents === 0 && s.age >= 28 && s.age <= 40 && s.turn >= 3,
+    story: '家族聚餐,長輩一直問:「什麼時候生小孩?」另一半看著你,等你的答案。',
+    choices: [
+      { label: '我們準備好了,生吧', hint: '一次性花費 10 萬,每年支出 +18 萬', special: 'baby' },
+      { label: '先存好教育金再說', hint: '這次先不生,之後還有機會' },
+    ],
   },
   {
     id: 'house_buy', icon: '🏠', title: '看到心儀的房子', w: 3.2, once: true,

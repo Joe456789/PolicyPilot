@@ -6,6 +6,7 @@ import { aiStatus, generateJson } from './gemini.js'
 import { systemFor, narratePrompt, directorPrompt, askPrompt, advisorPrompt, stagePrompt, coachPrompt, banterPrompt, roleplayPrompt, roleplayReviewPrompt } from './prompts.js'
 import { lookupGlossary } from '../src/game/glossary.js'
 import { normLang, strFor } from './lang.js'
+import { createRoom, joinRoom, readRoom, postSnap, postLearner, postCheckpoint, hostAction } from './rooms.js'
 import { mockNarrate, mockDirector, mockAsk, mockAdvisor, mockStage, mockCoach, mockBanter, mockRoleplay, mockRoleplayReview } from './mock.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -279,6 +280,35 @@ app.post('/api/banter', (req, res) => {
     () => mockBanter(bots, lang),
   )
 })
+
+// ---- 工作坊房間(邀請碼)。不呼叫 AI,只做輕量的次數限制:同一個教室的學員常共用同一個 IP ----
+const roomHits = new Map()
+function roomLimiter(req, res, next) {
+  const ip = req.ip || 'unknown'
+  const now = Date.now()
+  const rec = (roomHits.get(ip) || []).filter((t) => now - t < 60000)
+  rec.push(now)
+  roomHits.set(ip, rec)
+  if (rec.length > Number(process.env.ROOM_LIMIT_PER_MIN || 1500)) return res.status(429).json({ ok: false, error: 'rate_limited' })
+  next()
+}
+app.use('/api/rooms', roomLimiter)
+function roomCall(res, fn) {
+  try {
+    res.json({ ok: true, data: fn() })
+  } catch (e) {
+    const status = { not_found: 404, forbidden: 403, full: 409, busy: 503, bad_request: 400 }[e.code] || 500
+    if (status === 500) console.error('[rooms]', e.message)
+    res.status(status).json({ ok: false, error: e.code || 'error' })
+  }
+}
+app.post('/api/rooms', (req, res) => roomCall(res, () => createRoom(req.body || {})))
+app.post('/api/rooms/:code/join', (req, res) => roomCall(res, () => joinRoom(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/read', (req, res) => roomCall(res, () => readRoom(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/snap', (req, res) => roomCall(res, () => postSnap(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/learner', (req, res) => roomCall(res, () => postLearner(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/checkpoint', (req, res) => roomCall(res, () => postCheckpoint(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/host', (req, res) => roomCall(res, () => hostAction(req.params.code, req.body || {})))
 
 // 前端靜態檔(正式環境:同一個容器同時提供 API 與網頁)
 const dist = path.join(__dirname, '..', 'dist')

@@ -1,0 +1,39 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame, roll, choose, endYear, netWorth } from '../src/game/engine.js'
+import { explainProduct } from '../src/game/explain.js'
+import { PRODUCT_ORDER, payoutFor } from '../src/game/products.js'
+import { evalQuests } from '../src/game/quests.js'
+
+const play = (g, n) => { for (let i = 0; i < n; i++) { g = roll(g, {}); while (g.phase === 'scene') g = choose(g, 0); g = endYear(g) } return g }
+
+test('看懂這張保單:每個商品都有說明,範例金額和理賠規則一致', () => {
+  for (const id of PRODUCT_ORDER) {
+    const e = explainProduct(id, 0, { income: 800000, age: 35 })
+    assert.ok(e.how.length > 5, id)
+    assert.ok(e.premium > 0, id)
+  }
+  const m = explainProduct('medical', 1, {})
+  assert.equal(m.examples[0].amount, payoutFor({ medical: 1 }, { cat: 'medical', medicalCost: 300000 }).total)
+  // 美元分紅保單會多一列匯率風險
+  assert.equal(explainProduct('par', 2, {}).examples.length, 3)
+  assert.equal(explainProduct('par', 1, {}).examples.length, 2)
+})
+
+test('分紅保單:有保單價值、計入淨資產;美元保單會記錄匯率', () => {
+  let g = createGame({ name: 'A', career: 'office', background: 'normal', style: '穩健型', length: 'short' }, 11)
+  g = { ...g, coverage: { ...g.coverage, par: 2 } }
+  g = play(g, 3)
+  assert.ok(g.parv > 150000, `parv ${g.parv}`)
+  assert.equal(g.parCur, 'USD')
+  const without = netWorth({ ...g, parv: 0 })
+  assert.equal(netWorth(g) - without, g.parv)
+})
+
+test('許願:創角選的願望一定會列入人生任務', () => {
+  const g = createGame({ name: 'A', career: 'office', background: 'normal', style: '穩健型', length: 'standard', wish: 'w_world' }, 5)
+  const qs = evalQuests(g)
+  assert.equal(qs[0].id, 'w_world')
+  assert.ok(qs[0].wish)
+  assert.equal(qs.length, 4)
+})

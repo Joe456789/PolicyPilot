@@ -7,11 +7,11 @@ import { t } from '../i18n.js'
 
 // AI 客戶對練:你是理專,客戶由 Gemini 扮演(沒有 AI 時用離線規則)。
 // 客戶「這一句要表達什麼」與分數都由規則決定(src/game/roleplay.js),AI 只負責把話說得像真人。
-export default function RoleplayCenter({ game, initialClient, aiOn, onClose }) {
+export default function RoleplayCenter({ game, initialClient, aiOn, onClose, onScored }) {
   const [client, setClient] = useState(initialClient || null)
   const [round, setRound] = useState(0)
   if (!client) return <ClientPicker game={game} onPick={setClient} onClose={onClose} />
-  return <Session key={`${client.id}-${round}`} client={client} aiOn={aiOn} onBack={() => setClient(null)} onRetry={() => setRound((r) => r + 1)} onClose={onClose} />
+  return <Session key={`${client.id}-${round}`} client={client} aiOn={aiOn} onScored={onScored} onBack={() => setClient(null)} onRetry={() => setRound((r) => r + 1)} onClose={onClose} />
 }
 
 function ClientPicker({ game, onPick, onClose }) {
@@ -51,12 +51,14 @@ function ClientPicker({ game, onPick, onClose }) {
 const STARTERS = ['可以先聊聊您的家庭狀況嗎?', '您目前有哪些保險或保單?', '您每個月的收入和預算大概是多少?']
 
 // 送給 AI 的客戶資料:只送顯示用的文字
+// 個資遮罩:玩家自己的角色(工作坊或遊戲結算時)不把暱稱送給 AI,改用「客戶」
+const isPlayer = (c) => c.id === 'game' || /^cp\d+$/.test(c.id)
 const payload = (c) => ({
-  name: t(c.name), age: c.age, title: t(c.title), brief: t(c.brief), goal: t(c.goal), risk: t(c.risk),
+  name: isPlayer(c) ? t('客戶') : t(c.name), age: c.age, title: t(c.title), brief: t(c.brief), goal: t(c.goal), risk: t(c.risk),
   facts: c.facts.map((f) => t(f.text)), needs: (c.needs || []).map((n) => t(n.label)),
 })
 
-function Session({ client, aiOn, onBack, onRetry, onClose }) {
+function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
   const [session, setSession] = useState(() => newSession(client))
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -83,7 +85,9 @@ function Session({ client, aiOn, onBack, onRetry, onClose }) {
     if (result) return
     sfx.click()
     const score = scoreSession(session)
-    setResult({ score, feedback: offlineFeedback(session, score), ai: false, loading: aiOn })
+    const fb0 = offlineFeedback(session, score)
+    setResult({ score, feedback: fb0, ai: false, loading: aiOn })
+    onScored?.(score, fb0)
     addTraining('roleplay', {
       client: client.id, clientName: client.name, total: score.total, grade: score.grade, turns: score.turns, flags: score.flags,
       parts: Object.fromEntries(score.parts.map((p) => [p.id, p.score])),
@@ -93,6 +97,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose }) {
       client: payload(client), history: session.msgs,
       score: { total: score.total, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes) },
     })
+    if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
       ...r, loading: false, ai: !!out,
       feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine } : r.feedback,

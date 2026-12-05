@@ -1,6 +1,6 @@
 // 人生任務:每局抽 3 個目標(至少 1 個和保險有關),邊玩邊看進度。
 import { Rng } from './rng.js'
-import { holdingsTotal } from './core.js'
+import { holdingsTotal, netWorth } from './core.js'
 import { t } from '../i18n.js'
 
 const kinds = (s) => ['deposit', 'bond', 'stock', 'spec'].filter((k) => s.hold[k] > 0).length
@@ -108,6 +108,16 @@ export const QUEST_POOL = [
   },
 ]
 
+// 許願(工作坊回饋:讓玩家自己決定人生想要什麼):創角時選一個,一定會列入任務
+export const WISHES = [
+  { id: 'w_home', icon: '🏠', title: '有一間自己的房子', target: 1, desc: '買房前先想好房貸壽險與住宅火險。', progress: (s) => (s.house ? 1 : 0) },
+  { id: 'w_world', icon: '✈️', title: '環遊世界(旅行 4 次)', target: 4, desc: '出國前記得旅平險,海外醫療很貴。', progress: (s) => s.trips || 0 },
+  { id: 'w_free', icon: '💎', title: '淨資產存到 1,000 萬', target: 10, unit: '百萬', desc: '先顧好保障,資產才不會被一場病拖垮。', progress: (s) => Math.max(0, Math.floor(netWorth(s) / 1000000)) },
+  { id: 'w_kids', icon: '🎓', title: '有孩子,而且保障給得起', target: 1, desc: '有孩子之後,壽險與失能險是孩子的安全網。', progress: (s) => (s.dependents > 0 && (s.coverage.life || 0) > 0 && (s.coverage.disability || 0) > 0 ? 1 : 0) },
+  { id: 'w_safe', icon: '🛡️', title: '一輩子不被醫療費拖垮', target: 1, final: true, desc: '醫療險 + 重大傷病險,走完人生沒有破產。', progress: (s) => ((s.coverage.medical || 0) > 0 && (s.coverage.critical || 0) > 0 && s.ended?.reason !== 'bankrupt' ? 1 : 0) },
+]
+const ALL_QUESTS = () => [...QUEST_POOL, ...WISHES.map((w) => ({ ...w, tag: 'wish' }))]
+
 export function drawQuests(seed, career, years, aspiration, ctx = {}) {
   const rng = new Rng(seed ^ 0x51f3, 0)
   const ok = (q) => !(years < 20 && q.id === 'home') && !(years < 14 && ['kids', 'promos'].includes(q.id))
@@ -122,6 +132,8 @@ export function drawQuests(seed, career, years, aspiration, ctx = {}) {
   if (aspiration) take(pool.filter((q) => (q.asp || []).includes(aspiration)))
   take(pool.filter((q) => q.tag === 'ins'))
   while (picked.length < 3) take(pool)
+  const wish = WISHES.find((w) => w.id === ctx.wish)
+  if (wish) picked.unshift(wish)
   return picked.map((q) => ({
     id: q.id,
     goal: q.dynamic === 'wealth' ? Math.round((Math.max(career.income * years * 0.45, Math.max(0, ctx.nw0 || 0) * 1.5 + career.income * years * 0.25)) / 1000000) * 1000000 : null,
@@ -131,13 +143,14 @@ export function drawQuests(seed, career, years, aspiration, ctx = {}) {
 export function evalQuests(s) {
   const ended = !!s.ended
   return s.quests.map((q) => {
-    const def = QUEST_POOL.find((d) => d.id === q.id)
+    const def = ALL_QUESTS().find((d) => d.id === q.id)
+    if (!def) return null
     const value = Math.min(def.target, def.progress(s, q))
     const latched = s.questDone[q.id] != null
     const done = latched || (value >= def.target && (!def.final || ended))
     const title = q.goal ? t('淨資產達到 {n} 萬', { n: Math.round(q.goal / 10000) }) : t(def.title)
-    return { id: q.id, icon: def.icon, tag: def.tag, title, desc: t(def.desc), value, target: def.target, done, final: !!def.final }
-  })
+    return { id: q.id, icon: def.icon, tag: def.tag, title, desc: t(def.desc), value, target: def.target, done, final: !!def.final, wish: def.tag === 'wish' }
+  }).filter(Boolean)
 }
 
 // 每年結算與結束時呼叫:鎖定已完成的任務(避免之後條件變動又失去)。回傳本次新達成的任務。

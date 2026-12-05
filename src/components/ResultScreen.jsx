@@ -197,7 +197,7 @@ export default function ResultScreen({ s, aiOn, onAgain, ranks, fresh, newCards 
           {quests.map((q) => (
             <li key={q.id} className={q.done ? 'done' : ''}>
               <span className="q-ico" aria-hidden>{q.done ? '✅' : '⬜'}</span>
-              <div className="q-t"><div className="q-n">{t(q.title)}</div><div className="muted small">{t(q.desc)}</div></div>
+              <div className="q-t"><div className="q-n">{q.wish && <em className="wish-tag">🌠 {t('願望')}</em>}{t(q.title)}</div><div className="muted small">{t(q.desc)}</div></div>
               <span className="q-v">{q.done ? t('達成') : `${q.value}/${q.target}`}</span>
             </li>
           ))}

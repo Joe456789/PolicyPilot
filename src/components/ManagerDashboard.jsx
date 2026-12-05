@@ -9,17 +9,18 @@ import { t } from '../i18n.js'
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`)
 const nameOf = (l) => (l.name ? t(l.name) : t('學員 {n}', { n: l.num }))
 
-export default function ManagerDashboard({ onClose }) {
-  const [source, setSource] = useState(() => (hasLocal() ? 'local' : 'demo'))
+export default function ManagerDashboard({ onClose, roomLearners = null }) {
+  const [source, setSource] = useState(() => (roomLearners ? 'room' : hasLocal() ? 'local' : 'demo'))
   const [branch, setBranch] = useState('all')
   const [name, setName] = useState(() => loadTraining().learner)
   const learners = useMemo(() => {
+    if (source === 'room') return roomLearners || []
     if (source === 'local') return [learnerFromLocal(loadTraining(), loadRecords(), name.trim())]
     const team = demoTeam()
     return branch === 'all' ? team : team.filter((l) => l.branch === branch)
   }, [source, branch, name])
   const sum = useMemo(() => summarize(learners), [learners])
-  const empty = source === 'local' && !learners[0].games && learners[0].pre == null && !learners[0].rpCount && learners[0].caseBest == null
+  const empty = source === 'room' ? !learners.length : source === 'local' && !learners[0].games && learners[0].pre == null && !learners[0].rpCount && learners[0].caseBest == null
 
   function exportCsv() {
     const header = [t('學員'), t('分行'), t('完成局數'), t('前測答對率'), t('後測答對率'), t('對練次數'), t('對練最佳分'), t('合規警示'), t('情境挑戰最佳分')]
@@ -45,10 +46,11 @@ export default function ManagerDashboard({ onClose }) {
 
         <div className="mgr-filters" role="group" aria-label={t('篩選')}>
           <div className="seg mgr-seg" role="radiogroup" aria-label={t('資料來源')}>
+            {roomLearners && <button type="button" role="radio" aria-checked={source === 'room'} className={`seg-b ${source === 'room' ? 'on' : ''}`} onClick={() => setSource('room')}>{t('本場工作坊')}</button>}
             <button type="button" role="radio" aria-checked={source === 'local'} className={`seg-b ${source === 'local' ? 'on' : ''}`} onClick={() => setSource('local')}>{t('本機紀錄')}</button>
             <button type="button" role="radio" aria-checked={source === 'demo'} className={`seg-b ${source === 'demo' ? 'on' : ''}`} onClick={() => setSource('demo')}>{t('示範團隊(模擬資料)')}</button>
           </div>
-          {source === 'demo' ? (
+          {source === 'room' ? null : source === 'demo' ? (
             <label className="mgr-field">{t('分行')}
               <select value={branch} onChange={(e) => setBranch(e.target.value)}>
                 <option value="all">{t('全部')}</option>

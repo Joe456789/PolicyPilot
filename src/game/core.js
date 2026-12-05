@@ -80,7 +80,7 @@ export const householdIncome = (s) => s.income + (s.partner ? s.partner.income :
 export function netWorth(s) {
   // lent:借給對手、還沒收回的本金;iou:欠其他玩家的錢
   const lent = (s.lent || []).reduce((a, l) => a + l.balance, 0)
-  return Math.round(s.cash + holdingsTotal(s) + s.savings + (s.ilv || 0) + houseEquity(s) + propEquity(s) + lent - s.loan - (s.iou || 0))
+  return Math.round(s.cash + holdingsTotal(s) + s.savings + (s.ilv || 0) + (s.parv || 0) + houseEquity(s) + propEquity(s) + lent - s.loan - (s.iou || 0))
 }
 
 // 從 0 開始:由創角結果建立初始狀態。
@@ -137,6 +137,7 @@ export function createGame(setup, seed = Math.floor(Math.random() * 100000)) {
     loan: startLoan,
     savings: 0,
     ilv: 0,
+    parv: 0,
     ilvYears: 0,
     props: {},
     ap: 2,
@@ -166,7 +167,7 @@ export function createGame(setup, seed = Math.floor(Math.random() * 100000)) {
     checkupYears: 0,
     panicSells: 0,
     crashesHeld: 0,
-    quests: drawQuests(seed, { ...career, income }, length.years, setup.aspiration, { age: startAge, nw0, house: !!(st?.houseObj || st?.house), partner: !!st?.partner, dependents: st?.dependents || 0 }),
+    quests: drawQuests(seed, { ...career, income }, length.years, setup.aspiration, { age: startAge, nw0, house: !!(st?.houseObj || st?.house), partner: !!st?.partner, dependents: st?.dependents || 0, wish: setup.wish }),
     questDone: {},
     quizRight: 0,
     quizTotal: 0,
@@ -256,13 +257,13 @@ const SEVERITY = (s) => ({
   ltc: s.age >= 45 ? 3 : 1,
   annuity: 1,
   auto: 3,
-  cancer: 1, daily: 1, travel: 1, invlinked: 1,
+  cancer: 1, daily: 1, travel: 1, invlinked: 1, par: 1,
 })
 
 export function recommended(s) {
   const dep = s.dependents
   const hi = householdIncome(s)
-  const rec = { medical: 1, critical: 1, disability: 1, accident: 0, life: 0, mortgage: 0, home: 0, annuity: 0, ltc: 0, auto: 0, cancer: 0, daily: 0, travel: 0, invlinked: 0 }
+  const rec = { medical: 1, critical: 1, disability: 1, accident: 0, life: 0, mortgage: 0, home: 0, annuity: 0, ltc: 0, auto: 0, cancer: 0, daily: 0, travel: 0, invlinked: 0, par: 0 }
   if (hi > 1400000 || dep > 0) rec.critical = 2
   if (dep > 0 || (s.house && !s.partner) || !s.career.laborIns) rec.disability = 2
   let lifeNeed = 0

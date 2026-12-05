@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { PRODUCTS, PRODUCT_ORDER, PRODUCT_GROUPS, OPTIONAL_PRODUCTS, premiumFor, totalPremium, premCtx } from '../game/products.js'
 import { ASSETS, ASSET_ORDER, canIncrease, recommended, analyzeGaps, householdIncome, holdingsTotal } from '../game/engine.js'
 import { wan } from '../game/format.js'
+import { explainProduct } from '../game/explain.js'
 import { PROPERTIES, LEVELS, rentOf, baseRent, upgradeCost, propPremium, tollOf, RISK_NAME } from '../game/properties.js'
 import { t, getLang } from '../i18n.js'
 
@@ -88,6 +89,7 @@ export default function PlanModal({ s, world, onCoverage, onTrade, onBorrow, onR
                                 })}
                               </div>
                               {locked && <div className="lock">🔒 {t('已有相關傷病紀錄,無法加保')}</div>}
+                              <ProductExplain id={id} tier={cur} s={s} />
                             </div>
                           )
                         })}
@@ -308,6 +310,34 @@ export default function PlanModal({ s, world, onCoverage, onTrade, onBorrow, onR
           </section>
         </div>
       </div>
+    </div>
+  )
+}
+
+// 看懂這張保單:白話說明 + 規則算出的理賠範例
+function ProductExplain({ id, tier, s }) {
+  const [open, setOpen] = useState(false)
+  const e = open ? explainProduct(id, tier, s) : null
+  return (
+    <div className="pexp">
+      <button type="button" className="pexp-t" aria-expanded={open} onClick={() => setOpen(!open)}>📖 {open ? t('收起說明') : t('看懂這張保單')}</button>
+      {e && (
+        <div className="pexp-b">
+          <p><b>{t('怎麼賠')}:</b>{e.how}</p>
+          {e.examples.length > 0 && (
+            <table className="pexp-ex">
+              <caption>{t('以「{tier}」為例(規則引擎試算,不是 AI 估的)', { tier: t(e.tierLabel) })}</caption>
+              <tbody>
+                {e.examples.map((x, i) => (
+                  <tr key={i}><td>{x.scene}</td><td className="num">{wan(x.amount)}</td><td className="muted small">{x.note || ''}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {e.watch.map((w, i) => <p key={i} className="pexp-w">⚠️ {w}</p>)}
+          <p className="muted small">{t('教學用簡化模型,不是真實商品條款或費率。')}</p>
+        </div>
+      )}
     </div>
   )
 }

@@ -13,7 +13,7 @@ import { useArt, sceneArtIds } from '../art.js'
 const STAT = [['health', '健康', '💪'], ['study', '學業', '📚'], ['social', '人緣', '🤝'], ['finance', '財商', '💰']] // i18n-ignore 顯示時用 t(n)
 
 // 成長篇:0 ~ 21 歲。每個階段一張事件卡,像「選擇人生」一樣一路做選擇。
-export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart }) {
+export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart, roomMode = false }) {
   const [shown, setShown] = useState(false)
   const [journey, setJourney] = useState(null)
   const prevAge = useRef(0)
@@ -83,8 +83,9 @@ export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose
               </button>
             ))}
           </div>
+          {roomMode && <p className="muted">🏫 {t('工作坊:人生長度由講師設定,對手是同一場工作坊的其他玩家。')}</p>}
           <div className="grad-opts">
-            <label>{t('人生長度')}
+            {!roomMode && <><label>{t('人生長度')}
               <select id="len" value={length} onChange={(e) => setLength(e.target.value)}>
                 <option value="short">{t('短局(約 12 年)')}</option><option value="standard">{t('標準(約 20 年)')}</option><option value="long">{t('完整人生(約 30 年)')}</option><option value="life40">{t('四十年(看孩子長大)')}</option><option value="life60">{t('一輩子(約 60 年,到晚年)')}</option>
               </select>
@@ -93,7 +94,7 @@ export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose
               <select id="opp" value={opponents} onChange={(e) => setOpponents(Number(e.target.value))}>
                 <option value={0}>{t('不要(單人)')}</option><option value={1}>{t('1 位')}</option><option value={2}>{t('2 位')}</option><option value={3}>{t('3 位')}</option>
               </select>
-            </label>
+            </label></>}
             {setHistStart && (
               <label>{t('股市行情')}
                 <select id="hist" value={histStart} onChange={(e) => setHistStart(Number(e.target.value))}>

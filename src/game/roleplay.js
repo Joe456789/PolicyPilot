@@ -125,6 +125,17 @@ export function clientFromGame(s) {
   }
 }
 
+// 工作坊的階段對練:用玩家這局走到第 N 年的真實狀況當客戶(理專練習幫「同組的玩家」做保障健檢)
+export function checkpointClient(s, year) {
+  const c = clientFromGame(s)
+  return {
+    ...c, id: `cp${year}`, icon: '🧑‍💼',
+    title: t('走到第 {n} 年的玩家', { n: year }),
+    goal: t('想知道接下來的人生,保障夠不夠。'),
+    opening: t('我現在 {age} 歲,這 {n} 年發生了不少事。你可以幫我看看,接下來保障要怎麼調整嗎?', { age: s.age, n: year }),
+  }
+}
+
 // ---------- 一回合:理專說一句,客戶(離線規則)回一句 ----------
 export function newSession(client) {
   return { client, msgs: [{ role: 'client', text: t(client.opening) }], trust: 50, revealed: [], raised: {}, accepted: {}, pushed: {}, mentioned: {}, pending: null, turn: 0, done: false }

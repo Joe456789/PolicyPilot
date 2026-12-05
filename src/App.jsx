@@ -28,7 +28,7 @@ import { createLife, beginLife, chooseLife, advanceLife, careerOptions, lifeToSe
 import { PERSONAS, botPlan, botAct, botChoose, botStars, botMinors } from './game/bots.js'
 import { createMatch, rank, finishMatch, worldOf, applyOps } from './game/match.js'
 import Tutorial from './components/Tutorial.jsx'
-import { Volume2, VolumeX, FastForward, Box, Grid2x2, RotateCcw, BedDouble, Dices, ShieldCheck, MessageCircle, BarChart3, Flag } from 'lucide-react'
+import { Volume2, VolumeX, FastForward, Box, Grid2x2, Home, BedDouble, Dices, ShieldCheck, MessageCircle, BarChart3, Flag } from 'lucide-react'
 import { t, useLang, getLang } from './i18n.js'
 import { saveGame, loadSave, clearSave, loadRecent, saveRecent, saveCodex } from './save.js'
 import { collectedIn } from './game/codex.js'
@@ -48,6 +48,10 @@ import { advisorFallback, stageFallback } from './game/fallback.js'
 import { wan } from './game/format.js'
 import { sfx } from './sfx.js'
 import { ai, aiHealth } from './ai.js'
+import Workshop, { RoomPanel, CheckpointModal } from './components/Workshop.jsx'
+import { loadRoomId, useRoom, roomApi, pushRoomData, useLearnerSync } from './room.js'
+import { checkpointClient } from './game/roleplay.js'
+import { netWorth } from './game/core.js'
 
 const params = new URLSearchParams(location.search)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -87,7 +91,8 @@ function GameApp() {
   const [use3d, setUse3d] = useState(() => { try { return localStorage.getItem('policypilot.2d') !== '1' } catch { return true } })
   const [muted, setMuted] = useState(sfx.isMuted())
   const [botFast, setBotFast] = useState(false)
-  const [auto, setAuto] = useState(null) // 電腦託管:{ persona, left }
+  const [auto, setAuto] = useState(null) // 電腦託管:{ persona, left };self = 自己的規劃,一次擲骰走好幾年
+  const [stride, setStride] = useState(1) // 每次擲骰走幾年(工作坊回饋:讓玩家自己決定節奏)
   const [inspect, setInspect] = useState(null) // 點棋盤看格子說明
   const [demo, setDemo] = useState(null) // 展示模式:{ paused, fast, done }
   const [drawer, setDrawer] = useState(null)
@@ -105,6 +110,20 @@ function GameApp() {
   const [debugMg, setDebugMg] = useState(params.get('mg')) // 開發用:?mg=wheel 直接開啟某個小遊戲
   const token = useRef(0)
   const wide = useMedia('(min-width: 1100px)')
+  // 工作坊:身分存在 sessionStorage;玩家每隔幾秒讀一次房間(對練進度、同房玩家位置)
+  const [wsMode, setWsMode] = useState(null)
+  const [roomId, setRoomId] = useState(() => loadRoomId())
+  useEffect(() => {
+    const on = () => setRoomId(loadRoomId())
+    window.addEventListener('pp-room', on)
+    return () => window.removeEventListener('pp-room', on)
+  }, [])
+  const roomPlayer = roomId?.id && roomId.role === 'player' ? roomId : null
+  const [room] = useRoom(roomPlayer, 4000)
+  const roomRef = useRef(null)
+  roomRef.current = room
+  const [cpSkip, setCpSkip] = useState({}) // 這次略過的對練年份
+  const [cpAck, setCpAck] = useState({}) // 看過對練結果、按了「繼續人生」的年份
 
   const g = players[0]?.s || null
   const commit = useCallback((idx, s) => {
@@ -157,6 +176,7 @@ function GameApp() {
   useEffect(() => {
     aiHealth().then(setAiInfo)
     if (params.get('demo')) { startDemo(); return }
+    if (params.get('room') && !loadRoomId()) { setWsMode('join'); setScreen('workshop'); return }
     if (params.get('auto')) {
       const setup = {
         name: params.get('name') || t('小明'), look: { ...defaultLook(), top: LOOKS.tops[1] }, career: params.get('career') || 'office',
@@ -244,6 +264,8 @@ function GameApp() {
     setAiText(null)
     setSceneReady(false)
     setBonusWait(false)
+    setCpSkip({})
+    setCpAck({})
     setYearOpen(false)
     setRanks(null)
     setFresh([])
@@ -274,7 +296,7 @@ function GameApp() {
   // 每年開始規劃時自動存檔;結束後清掉存檔
   useEffect(() => {
     if (screen !== 'game' || !g) return
-    if (g.phase === 'plan' && !busy && !demo) saveGame({ players, feed, coach })
+    if (g.phase === 'plan' && !busy && !demo) saveGame({ players, feed, coach, room: roomPlayer?.code || null })
     if (g.phase === 'ended' && !demo) clearSave()
   }, [screen, g?.turn, g?.phase, busy]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -283,10 +305,17 @@ function GameApp() {
   const autoRef = useRef(null)
   autoRef.current = auto
   function stopAuto(msg) {
+    const self = autoRef.current?.self
     setAuto(null)
-    if (msg) showToast({ icon: '🤖', title: t('電腦託管結束'), text: msg, tone: '' }, 2200)
+    if (msg) showToast({ icon: self ? '🎲' : '🤖', title: self ? t('這次擲骰走完了') : t('電腦託管結束'), text: msg, tone: '' }, 2200)
+  }
+  // 一次走好幾年:保留玩家自己的保障與投資,自動擲骰;遇到要做決定的事件、理賠、小遊戲會停下來讓玩家處理
+  function startStride(n) {
+    sfx.unlock()
+    setAuto({ persona: 'balanced', left: n, self: true })
   }
   const planBotted = useRef(false)
+  const cpOpenRef = useRef(false)
   function startDemo() {
     sfx.unlock()
     const setup = {
@@ -310,18 +339,41 @@ function GameApp() {
     setYearOpen(false)
     setScreen('title')
   }
+  // 回到主頁:進度會保存在今年開始規劃時,主頁可以「繼續上次的人生」
+  function goHome() {
+    if (demo) return exitDemo()
+    if (busy) return
+    const msg = g && g.phase !== 'plan'
+      ? t('回到主頁?這一年還沒走完,下次會從今年開始規劃時繼續。')
+      : t('回到主頁?進度已經保存,可以在主頁按「繼續上次的人生」。')
+    if (!window.confirm(msg)) return
+    setAuto(null)
+    setPlanOpen(false)
+    setYearOpen(false)
+    setStage(null)
+    setScreen('title')
+  }
   function startAuto(personaId, years) {
     planBotted.current = false
     sfx.unlock()
     setAuto({ persona: personaId, left: years })
   }
   useEffect(() => {
-    if (!auto || screen !== 'game' || !g || busy || stage || askOpen || demo?.paused || (demo && !demo.introDone)) return
+    if (!auto || screen !== 'game' || !g || busy || stage || askOpen || cpOpenRef.current || demo?.paused || (demo && !demo.introDone)) return
     const slow = !botFast
     const dw = demo && slow ? 1.8 : 1 // 展示模式放慢一點,讓觀眾看得清楚
     const wait = (yearOpen ? (slow ? 1600 : 200) : g.phase === 'scene' && g.scene?.kind === 'minigame' ? (demo && slow ? 1500 : 250) : slow ? 1000 : 150) * dw
     const id = setTimeout(() => {
       const persona = PERSONAS.find((p) => p.id === auto.persona) || PERSONAS[0]
+      if (auto.self) {
+        if (planOpen || yearOpen) return yearOpen ? onYearNext() : undefined
+        const cur = human()
+        if (cur.phase === 'ended') return
+        if (cur.phase === 'plan') return auto.left <= 0 ? stopAuto(t('換你規劃下一步。')) : onRoll()
+        if (bonusWait && canRollAgain(cur)) return onRollAgain()
+        if (cur.phase === 'result' && !claimPending(cur)) { if (!hasMinor(cur) && !canRollAgain(cur)) setAuto((a) => a && { ...a, left: a.left - 1 }); return onContinue() }
+        return
+      }
       if (planOpen) {
         // 先讓電腦理專在規劃視窗裡配置好(觀眾看得到),下一拍再關掉視窗
         if (!planBotted.current) { planBotted.current = true; commit(0, botPlan(human(), persona, { keep: true })); return }
@@ -345,7 +397,7 @@ function GameApp() {
       if (cur.phase === 'result') { if (!hasMinor(cur) && !canRollAgain(cur)) setAuto((a) => a && { ...a, left: a.left - 1 }); return onContinue() }
     }, wait)
     return () => clearTimeout(id)
-  }, [auto, demo?.paused, screen, g, busy, sceneReady, bonusWait, yearOpen, stage, planOpen, askOpen, botFast]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auto, demo?.paused, screen, g, busy, sceneReady, bonusWait, yearOpen, stage, planOpen, askOpen, botFast, cpSkip, cpAck, room]) // eslint-disable-line react-hooks/exhaustive-deps
   // 展示模式:先播開場運鏡(2D 棋盤沒有運鏡,直接開始)
   useEffect(() => {
     if (!demo || demo.introDone || screen !== 'game') return undefined
@@ -375,7 +427,17 @@ function GameApp() {
 
   function onPickCareer(careerId) {
     sfx.fanfare()
-    startAdult({ ...lifeToSetup(life, careerId, length, opponents), market: histStart ? { mode: 'history', start: histStart } : null }, opponents)
+    // 工作坊:人生長度跟著講師的設定,對手就是同房的其他玩家(不加電腦對手)
+    const rl = roomPlayer && roomRef.current ? { 12: 'short', 20: 'standard', 30: 'long' }[roomRef.current.years] : null
+    const opp = roomPlayer ? 0 : opponents
+    startAdult({ ...lifeToSetup(life, careerId, rl || length, opp), market: histStart ? { mode: 'history', start: histStart } : null }, opp)
+  }
+
+  // 工作坊玩家:從房間畫面進入自己的人生(有同一場的存檔就接著玩)
+  function startRoomLife() {
+    const d = loadSave()
+    if (d && roomPlayer && d.room === roomPlayer.code) return resumeGame()
+    setScreen('create')
   }
 
   // ---------- 提示 / 特效 ----------
@@ -730,6 +792,7 @@ function GameApp() {
       ],
     }
     const fr = demo ? [] : recordGame(ctx).fresh // 展示模式的對局不計入成就與戰績
+    if (!demo) window.dispatchEvent(new Event('pp-training')) // 工作坊:成績同步到講師後台
     if (!demo) saveRecent(Object.keys(h.seen))
     setNewCards(demo ? [] : saveCodex(collectedIn(h)))
     if (demo) setDemo((d) => d && { ...d, done: true })
@@ -749,7 +812,45 @@ function GameApp() {
   const quests = useMemo(() => (g ? evalQuests(g) : []), [g])
   const waitBonus = bonusWait && !!g && canRollAgain(g)
   const showScene = scene && g && !waitBonus && ((g.phase === 'scene' && sceneReady) || g.phase === 'result')
-  const tokenPlayers = useMemo(() => players.map((p) => ({ look: p.look, name: p.name, pos: p.s.pos || 0 })), [gameKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 工作坊:同房的其他玩家也站在棋盤上(位置每幾秒同步一次;彼此不收過路費)
+  const mates = useMemo(() => (room && roomPlayer ? room.members.filter((m) => m.role === 'player' && m.id !== roomPlayer.id && m.snap) : []), [room]) // eslint-disable-line react-hooks/exhaustive-deps
+  const matesKey = mates.map((m) => m.id).join(',')
+  const mateTokens = useMemo(() => mates.map((m) => ({ look: m.snap.look || defaultLook(), name: m.masked, pos: m.snap.pos || 0 })), [matesKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tokenPlayers = useMemo(() => [...players.map((p) => ({ look: p.look, name: p.name, pos: p.s.pos || 0 })), ...mateTokens], [gameKey, matesKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shownKey = useRef('')
+  useEffect(() => {
+    const b = boardRef.current
+    if (!b || screen !== 'game') return
+    const key = `${gameKey}|${matesKey}`
+    if (shownKey.current !== key) {
+      shownKey.current = key
+      if (mateTokens.length || matesKey === '') b.resetPlayers?.(tokenPlayers.map((tp, i) => (i < players.length ? { ...tp, pos: players[i].s.pos || 0 } : tp)))
+      return
+    }
+    mates.forEach((m, k) => b.teleport?.(players.length + k, m.snap.pos || 0))
+  }, [room, matesKey, gameKey, screen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 工作坊:到了講師設定的年份,先暫停,讓同組的理專幫你做保障健檢(AI 客戶就是你這局的狀況)
+  const meInRoom = room && roomPlayer ? room.members.find((m) => m.id === roomPlayer.id) : null
+  const cpYear = g && room && roomPlayer && g.phase === 'plan' && g.turn > 0 && g.turn < g.years && room.checkpoints.includes(g.turn) && !cpSkip[g.turn] ? g.turn : 0
+  const cpState = cpYear ? meInRoom?.checkpoints?.[cpYear] || null : null
+  const cpOpen = !!cpYear && !cpAck[cpYear] && screen === 'game' && !demo
+  cpOpenRef.current = cpOpen
+  const lastSnap = useRef('')
+  useEffect(() => {
+    if (!roomPlayer || screen !== 'game' || !g) return
+    const human0 = rows.find((r) => r.human)
+    const snap = {
+      age: g.age, turn: g.turn, years: g.years, pos: g.pos || 0, net: human0 ? human0.net : netWorth(g), cash: g.cash,
+      covered: Object.values(g.coverage || {}).filter((v) => v > 0).length, phase: g.phase, married: !!g.partner, kids: g.dependents || 0,
+      house: !!g.house, look: g.player.look, waiting: cpOpen && cpState?.state !== 'done' ? cpYear : 0, ended: g.phase === 'ended',
+    }
+    const key = JSON.stringify(snap)
+    if (key === lastSnap.current) return
+    lastSnap.current = key
+    const client = snap.waiting ? checkpointClient(g, cpYear) : null
+    roomApi.snap(roomPlayer, snap, client).then((r) => { if (r.ok) pushRoomData(r.data) })
+  }, [g?.turn, g?.phase, g?.pos, g?.age, cpOpen, cpState?.state, screen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleMute() {
     const m = !muted
@@ -763,7 +864,8 @@ function GameApp() {
   }
 
   // ---------- 畫面 ----------
-  if (screen === 'title') return <Title aiInfo={aiInfo} onDemo={startDemo} onStart={() => setScreen('create')} onRecords={() => setScreen('records')} save={loadSave()} onResume={resumeGame} />
+  if (screen === 'title') return <Title aiInfo={aiInfo} onDemo={startDemo} onStart={() => setScreen('create')} onRecords={() => setScreen('records')} save={loadSave()} onResume={resumeGame} room={roomId} onWorkshop={(m) => { setWsMode(m); setScreen('workshop') }} />
+  if (screen === 'workshop') return <Workshop mode={wsMode} onBack={() => setScreen('title')} onStartLife={startRoomLife} onOpenManager={(learners) => window.dispatchEvent(new CustomEvent('pp-manager', { detail: { learners } }))} />
   if (screen === 'records') return <RecordsScreen onBack={() => setScreen('title')} />
   if (screen === 'create') return <CharacterCreator onStart={startLife} onBack={() => setScreen('title')} />
   if (screen === 'prologue' && life) {
@@ -782,6 +884,7 @@ function GameApp() {
         setOpponents={setOpponents}
         histStart={histStart}
         setHistStart={setHistStart}
+        roomMode={!!roomPlayer}
       />
     )
   }
@@ -797,11 +900,21 @@ function GameApp() {
 
   const rollButton = waitBonus
     ? <button className="btn primary big" onClick={onRollAgain} disabled={busy || !!auto} aria-label={t('雙骰!再擲一次')}><Dices size={22} aria-hidden /> {t('雙骰!再擲一次')}</button>
-    : <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
+    : <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto || cpOpen} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
 
+  const canStride = !waitBonus && g.phase === 'plan' && !g.hospitalTurns && !demo
+  const mainRoll = canStride && stride > 1
+    ? <button className="btn primary big" onClick={() => startStride(stride)} disabled={busy || planOpen || !!stage || !!auto || cpOpen}><Dices size={22} aria-hidden /> {t('擲骰子(走 {n} 年)', { n: stride })}</button>
+    : rollButton
+  const strideCtl = !demo && (
+    <div className="stride" role="group" aria-label={t('每次擲骰走幾年')}>
+      <span>{t('每次擲骰走')}</span>
+      {[1, 2, 3, 5].map((n) => <button key={n} type="button" className={stride === n ? 'on' : ''} aria-pressed={stride === n} onClick={() => setStride(n)} disabled={!!auto}>{t('{n} 年', { n })}</button>)}
+    </div>
+  )
   const centerSlot = (
     <div className="center-actions">
-      {rollButton}
+      {mainRoll}
     </div>
   )
 
@@ -818,7 +931,7 @@ function GameApp() {
           <button className="btn ghost" onClick={toggle3d} title={t('切換 2D / 3D')}>{use3d ? <Box size={16} aria-hidden /> : <Grid2x2 size={16} aria-hidden />} {use3d ? '3D' : '2D'}</button>
           {!demo && <AutopilotMenu active={!!auto} left={auto?.left} defaultPersona={g.player.style === '冒險型' ? 'balanced' : 'steady'} disabled={g.phase !== 'plan' || busy || planOpen} onStart={startAuto} onStop={() => stopAuto()} />}{/* i18n-ignore:'冒險型' 是比對用的內部值 */}
           <label className="switch"><input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} /><span>{t('教練提示')}</span></label>
-          <button className="btn ghost" onClick={() => setScreen('create')}><RotateCcw size={15} aria-hidden /> {t('重新開始')}</button>
+          <button className="btn ghost" onClick={goHome} title={t('回到主頁(進度會自動保存)')}><Home size={15} aria-hidden /> {t('主頁')}</button>
         </div>
       </header>
 
@@ -837,22 +950,24 @@ function GameApp() {
               <Avatar look={g.player.look} size={30} ring={false} />
               <span><b>{t('{age} 歲', { age: g.age })}</b> · {t('第 {n} / {m} 年', { n: Math.min(g.turn + 1, g.years), m: g.years })}{histYearOf(g) ? ` · ${t('台股 {year} 年', { year: histYearOf(g).year })}` : ''}{players.length > 1 && activeIdx > 0 ? ` · ${t('{name}的回合', { name: players[activeIdx].name })}` : ''}</span>
             </div>
-            {auto && !demo && <div className="auto-chip" role="status"><i className="pulse" aria-hidden /> {Number.isFinite(auto.left) ? t('電腦託管中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : t('電腦託管中 · 到結束')} <button onClick={() => stopAuto()}>{t('接手')}</button></div>}
+            {auto && !demo && <div className="auto-chip" role="status"><i className="pulse" aria-hidden /> {auto.self ? t('連續擲骰中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : Number.isFinite(auto.left) ? t('電腦託管中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : t('電腦託管中 · 到結束')} <button onClick={() => stopAuto()}>{t('接手')}</button></div>}
             <Toast toast={toast} />
             <Popups items={popups} />
             {use3d && (
               <div className="action-bar">
-                {rollButton}
+                {mainRoll}
                 <button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button>
                 <button className="btn big2" onClick={() => setAskOpen(true)} disabled={busy}><MessageCircle size={18} aria-hidden /> {t('問理專')}</button>
+                {strideCtl}
               </div>
             )}
-            {!use3d && <div className="action-bar">{centerSlot}<button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button><button className="btn big2" onClick={() => setAskOpen(true)}>💬 {t('問理專')}</button></div>}
+            {!use3d && <div className="action-bar">{centerSlot}<button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button><button className="btn big2" onClick={() => setAskOpen(true)}>💬 {t('問理專')}</button>{strideCtl}</div>}
           </div>
           <Confetti burst={burst} />
         </main>
         {wide && (
           <aside className="side side-r">
+            {room && roomPlayer && <RoomPanel room={room} meId={roomPlayer.id} />}
             {rows.length > 1 && <Leaderboard rows={rows} activeId={players[activeIdx]?.id} />}
             <QuestPanel quests={quests} />
             <Feed items={feed} />
@@ -911,19 +1026,30 @@ function GameApp() {
           onExit={exitDemo}
         />
       )}
+      {cpOpen && (
+        <CheckpointModal
+          year={cpYear} room={room} me={meInRoom} state={cpState}
+          onSelf={() => window.dispatchEvent(new CustomEvent('pp-roleplay', {
+            detail: {
+              client: checkpointClient(g, cpYear),
+              onScored: async (score, fb) => {
+                const r = await roomApi.checkpoint(roomPlayer, { player: roomPlayer.id, year: cpYear, total: score.total, grade: score.grade, flags: score.flags, parts: Object.fromEntries(score.parts.map((p) => [p.id, p.score])), tip: fb.improve?.[0] || fb.betterLine || '' })
+                if (r.ok) pushRoomData(r.data)
+              },
+            },
+          }))}
+          onSkip={() => setCpSkip((x) => ({ ...x, [cpYear]: true }))}
+          onContinue={() => setCpAck((x) => ({ ...x, [cpYear]: true }))}
+        />
+      )}
       {stage && <StageModal data={stage.data} fromAi={stage.fromAi} loading={stage.loading} onClose={closeStage} age={g.age} />}
     </div>
   )
 }
 
-function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo }) {
+function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop, room }) {
   const hero = useArt()('title_hero')
-  const looks = [
-    { ...defaultLook(), style: 'short', top: LOOKS.tops[0], extra: 'headphones' },
-    { ...defaultLook(), style: 'long', top: LOOKS.tops[2], hair: LOOKS.hairs[1] },
-    { ...defaultLook(), style: 'bun', top: LOOKS.tops[1], extra: 'glasses' },
-    { ...defaultLook(), style: 'messy', top: LOOKS.tops[4], hair: LOOKS.hairs[2], extra: 'beanie' },
-  ]
+  const train = (name, detail) => () => window.dispatchEvent(new CustomEvent(name, detail ? { detail } : undefined))
   return (
     <div className="screen title">
       <div className="title-card">
@@ -931,40 +1057,47 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo }) {
         <div className="title-badge">{t('Cardif InsurHack 2026 · 題目 1-1')}</div>
         <h1>{t('保險大富翁')}</h1>
         <p className="title-sub">{t('財務人生模擬遊戲 · Financial Life Simulator')}</p>
-        <p className="title-desc">
-          {t('擲骰子、走格子、抽事件卡,和電腦對手一起在 3D 棋盤上走完人生。')}
-          <br />
-          {t('途中會遇到結婚、買房、投資、意外與市場起伏,還有各種保險小遊戲:配對翻牌、防詐騙、命運輪盤……')}
-          <br />
-          {t('想從 0 歲出生開始也可以,或是直接進入棋盤。金額與保險給付由規則引擎精算,劇情與學習回饋由 AI 依你的處境產生。')}
-        </p>
-        <div className="title-avatars">{looks.map((l, i) => <Avatar key={i} look={l} size={72} />)}</div>
         {save && (
           <div className="resume-box">
             <button className="btn primary huge" onClick={onResume}>▶ {t('繼續上次的人生')}</button>
             <small>{t('{name} · {age} 歲 · 第 {turn} / {years} 年 · {n} 位對手', { name: save.meta.name, age: save.meta.age, turn: Math.min(save.meta.turn + 1, save.meta.years), years: save.meta.years, n: save.meta.opponents })}</small>
           </div>
         )}
-        <div className="title-btns">
-          <button className="btn primary huge" onClick={onStart}>{t('開始新的人生')}</button>
-          <button className="btn huge2" onClick={onRecords}>🏅 {t('成就與戰績')}</button>
-          <button className="btn huge2" onClick={onDemo}>🎬 {t('展示模式')}</button>
-          <button className="btn huge2" onClick={() => window.dispatchEvent(new Event('pp-help'))}>📖 {t('玩法說明')}</button>
-          <button className="btn huge2" onClick={() => window.dispatchEvent(new Event('pp-codex'))}>📚 {t('觀念圖鑑')}</button>
+        {room && (
+          <div className="resume-box">
+            <button className="btn primary huge" onClick={() => onWorkshop(room.hostKey ? 'host' : 'join')}>🏫 {t('回到工作坊 {code}', { code: room.code })}</button>
+          </div>
+        )}
+        <div className="mode-grid">
+          <section className="mode-card">
+            <h2>🎲 {t('線上體驗版')}</h2>
+            <p>{t('給一般大眾:創造自己的人生、許下願望,擲骰子走完一生,看看保險在關鍵時刻幫了多少。')}</p>
+            <div className="mode-btns">
+              <button className="btn primary huge" onClick={onStart}>{t('開始新的人生')}</button>
+              <button className="btn" onClick={onDemo}>🎬 {t('展示模式')}</button>
+            </div>
+          </section>
+          <section className="mode-card work">
+            <h2>🏫 {t('工作坊版')}</h2>
+            <p>{t('講師帶學員:用邀請碼加入同一場遊戲,分成玩家與理專;到第 10、20 年開啟 AI 客戶對練。')}</p>
+            <div className="mode-btns">
+              <button className="btn primary huge" onClick={() => onWorkshop('host')}>{t('開設工作坊(講師)')}</button>
+              <button className="btn" onClick={() => onWorkshop('join')}>🔑 {t('輸入邀請碼加入')}</button>
+            </div>
+            <div className="train-row" role="group" aria-label={t('訓練中心')}>
+              <b>{t('訓練中心')}</b>
+              <button className="btn small" onClick={train('pp-roleplay')}>🎭 {t('AI 客戶對練')}</button>
+              <button className="btn small" onClick={train('pp-case')}>⏱️ {t('10 分鐘情境挑戰')}</button>
+              <button className="btn small" onClick={train('pp-test', { phase: 'pre' })}>📝 {t('觀念前測')}</button>
+              <button className="btn small" onClick={train('pp-manager')}>📊 {t('主管後台')}</button>
+            </div>
+          </section>
         </div>
-        <div className="train-row" role="group" aria-label={t('訓練中心')}>
-          <b>{t('訓練中心')}</b>
-          <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('pp-roleplay'))}>🎭 {t('AI 客戶對練')}</button>
-          <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('pp-case'))}>⏱️ {t('10 分鐘情境挑戰')}</button>
-          <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('pp-test', { detail: { phase: 'pre' } }))}>📝 {t('觀念前測')}</button>
-          <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('pp-manager'))}>📊 {t('主管後台')}</button>
+        <div className="title-links">
+          <button className="btn ghost" onClick={onRecords}>🏅 {t('成就與戰績')}</button>
+          <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-help'))}>📖 {t('玩法說明')}</button>
+          <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-codex'))}>📚 {t('觀念圖鑑')}</button>
         </div>
-        <ol className="how">
-          <li><b>{t('1 創角')}</b>{t('可從出生開始,或直接進棋盤')}</li>
-          <li><b>{t('2 規劃')}</b>{t('配置保障、投資與貸款')}</li>
-          <li><b>{t('3 大富翁')}</b>{t('擲骰、事件卡、小遊戲、對手排名')}</li>
-          <li><b>{t('4 結算')}</b>{t('平行人生對照與 AI 教練')}</li>
-        </ol>
         <div className={`ai-pill ${aiInfo.ai ? '' : 'dim'}`}>{aiInfo.ai ? t('✨ AI 編劇與教練已連線') : t('離線備援模式(使用內建題庫)')}</div>
       </div>
     </div>
@@ -973,6 +1106,7 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo }) {
 
 export default function App() {
   useLang() // 語言切換時整個畫面重新渲染
+  useLearnerSync()
   return (
     <>
       <GameApp />

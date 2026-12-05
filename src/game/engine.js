@@ -382,6 +382,19 @@ export function endYear(state) {
         s.ilv += Math.round(ilTier.premium * (s.ilvYears <= 2 ? 0.45 : 0.75))
       }
     }
+    // 分紅保單:保證利率 + 不保證紅利(行情差的年份紅利可能掛零);美元保單另有匯率漲跌
+    const parTier = PRODUCTS.par.tiers[s.coverage.par || 0]
+    if ((s.parv || 0) > 0 || parTier.par) {
+      const cur = parTier.par || s.parCur || 'TWD'
+      const guar = cur === 'USD' ? 0.02 : 0.01
+      const div = clamp(0.012 + 0.15 * m + rng.normal(0, 0.004), 0, 0.035)
+      const fx = cur === 'USD' ? clamp(rng.normal(0, 0.05), -0.12, 0.12) : 0
+      s.parv = Math.round((s.parv || 0) * (1 + guar + div) * (1 + fx))
+      if (parTier.par) { s.parv += Math.round(parTier.premium * 0.9); s.parCur = parTier.par }
+      s.year.par = { div, fx, cur }
+      if (div === 0) s.year.events.push({ title: t('分紅保單:今年行情不好,紅利掛零(只拿到保證利率)'), kind: 'milestone', cat: null, icon: '💰' })
+      if (Math.abs(fx) >= 0.06) s.year.events.push({ title: fx > 0 ? t('美元升值 {n}%:美元保單換算成台幣變多了', { n: Math.round(fx * 100) }) : t('美元貶值 {n}%:美元保單換算成台幣縮水了', { n: Math.round(-fx * 100) }), kind: 'milestone', cat: null, icon: '💱' })
+    }
     s.carryBonus = s.newBonus
     s.newBonus = 0
 

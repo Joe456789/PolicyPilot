@@ -138,12 +138,26 @@ export const PRODUCTS = {
     sub: '保障 + 投資帳戶',
     group: 'savings',
     icon: '📊',
-    blurb: '一部分保費買壽險保障,其餘進入投資帳戶,價值隨市場波動,前幾年有較高費用,風險由你自己承擔。',
+    blurb: '保費分兩半:一半買壽險,一半放進投資帳戶。帳戶跟著股市漲跌、不保本,前兩年扣的費用比較多。',
     invest: true,
     tiers: [
       { label: '未投保', premium: 0 },
       { label: '年繳 6 萬', premium: 60000, invest: true, face: 1200000 },
       { label: '年繳 12 萬', premium: 120000, invest: true, face: 2400000 },
+    ],
+  },
+  // 分紅保單(教學簡化):保證利率 + 不保證的紅利;美元保單宣告利率較高,但要承擔匯率變動
+  par: {
+    id: 'par',
+    name: '分紅保單',
+    sub: '保證 + 不保證紅利',
+    group: 'savings',
+    icon: '💰',
+    blurb: '保費累積成保單價值,每年有固定的保證利率;公司經營得好「可能」再配紅利,但紅利不保證。美元保單利率較高,但要承擔匯率漲跌。',
+    tiers: [
+      { label: '未投保', premium: 0 },
+      { label: '台幣 年繳 6 萬', premium: 60000, par: 'TWD', guar: 0.01 },
+      { label: '美元 年繳約 6 萬', premium: 60000, par: 'USD', guar: 0.02 },
     ],
   },
   auto: {
@@ -193,9 +207,9 @@ export const PRODUCT_GROUPS = [
   ['property', '🏠 財產與生活'],
   ['savings', '🌱 儲蓄與投資'],
 ]
-export const PRODUCT_ORDER = ['medical', 'critical', 'cancer', 'daily', 'disability', 'accident', 'life', 'mortgage', 'ltc', 'home', 'auto', 'travel', 'annuity', 'invlinked']
+export const PRODUCT_ORDER = ['medical', 'critical', 'cancer', 'daily', 'disability', 'accident', 'life', 'mortgage', 'ltc', 'home', 'auto', 'travel', 'annuity', 'par', 'invlinked']
 // 「選配」商品:不計入建議配置與缺口,是進階的學習與取捨
-export const OPTIONAL_PRODUCTS = ['cancer', 'daily', 'travel', 'invlinked']
+export const OPTIONAL_PRODUCTS = ['cancer', 'daily', 'travel', 'invlinked', 'par']
 
 // ctx:跟著狀態變動的保費基礎(目前只有房貸壽險要用剩餘房貸),由 premCtx(s) 產生
 export const premCtx = (s) => ({ mortgage: s?.house ? s.house.balance : 0 })
@@ -204,7 +218,7 @@ export function premiumFor(productId, tierIdx, age, ctx = {}) {
   const t = PRODUCTS[productId].tiers[tierIdx]
   if (t?.payoff) return Math.round(((ctx.mortgage || 0) * t.rate * (1 + Math.max(0, age - 30) * 0.03)) / 100) * 100
   if (!t || !t.premium) return 0
-  if (t.saving || t.invest) return t.premium
+  if (t.saving || t.invest || t.par) return t.premium
   return Math.round(t.premium * (1 + Math.max(0, age - 30) * 0.03))
 }
 
@@ -225,6 +239,7 @@ export const EMPTY_COVERAGE = Object.freeze({
   cancer: 0,
   daily: 0,
   invlinked: 0,
+  par: 0,
   auto: 0,
   travel: 0,
 })

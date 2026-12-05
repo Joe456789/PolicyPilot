@@ -4,15 +4,17 @@ import Avatar from './Avatar.jsx'
 import { STYLES, LOOKS, defaultLook, ASPIRATIONS, BACKGROUNDS, randomName } from '../game/careers.js'
 import { wan } from '../game/format.js'
 import { t } from '../i18n.js'
+import { WISHES } from '../game/quests.js'
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 
 export default function CharacterCreator({ onStart, onBack }) {
-  const go = (skip) => onStart({ name: name.trim() || randomName(), look, style: STYLES.find((x) => x.id === style).title, aspiration, bgId: birth === 'pick' ? bgId : null, startAge }, skip || startAge > 22)
+  const go = (skip) => onStart({ name: name.trim() || randomName(), look, style: STYLES.find((x) => x.id === style).title, aspiration, wish, bgId: birth === 'pick' ? bgId : null, startAge }, skip || startAge > 22)
   const [name, setName] = useState('')
   const [look, setLook] = useState(defaultLook())
   const [style, setStyle] = useState('steady')
   const [aspiration, setAspiration] = useState('wealth')
+  const [wish, setWish] = useState('w_home')
   const [birth, setBirth] = useState('random')
   const [bgId, setBgId] = useState('normal')
   const [startAge, setStartAge] = useState(22)
@@ -72,6 +74,17 @@ export default function CharacterCreator({ onStart, onBack }) {
               {ASPIRATIONS.map((x) => (
                 <button key={x.id} type="button" className={`opt ${aspiration === x.id ? 'on' : ''}`} onClick={() => setAspiration(x.id)} aria-pressed={aspiration === x.id}>
                   <span className="opt-ico" aria-hidden>{x.icon}</span><span className="opt-t">{t(x.title)}</span><span className="opt-b">{t(x.blurb)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="card">
+            <h3>🌠 {t('許一個願望')}</h3>
+            <p className="muted small">{t('這個願望會一直放在你的人生任務裡。走完人生時,看看保險有沒有幫你守住它。')}</p>
+            <div className="opts three">
+              {WISHES.map((x) => (
+                <button key={x.id} type="button" className={`opt ${wish === x.id ? 'on' : ''}`} onClick={() => setWish(x.id)} aria-pressed={wish === x.id}>
+                  <span className="opt-ico" aria-hidden>{x.icon}</span><span className="opt-t">{t(x.title)}</span><span className="opt-b">{t(x.desc)}</span>
                 </button>
               ))}
             </div>

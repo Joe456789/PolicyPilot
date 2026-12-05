@@ -39,6 +39,7 @@ export function createLife(setup, seed = Math.floor(Math.random() * 100000)) {
     house: bg.house || 0,
     tuition: bg.tuition ?? 1,
     aspiration: setup.aspiration || null,
+    wish: setup.wish || null,
     cash: bg.cash,
     loan: bg.loan,
     expenseRatio: bg.expenseRatio,
@@ -197,7 +198,7 @@ export function lifeToSetup(life, careerId, length, opponents) {
   if ((life.startAge || 22) > 22) {
     const a = adultStart({ age: life.startAge, bgId: life.bgId, careerId, seed: life.seed })
     return {
-      name: life.name, look: life.look, career: careerId, background: bg.id, style: life.style, aspiration: life.aspiration, length, opponents,
+      name: life.name, look: life.look, career: careerId, background: bg.id, style: life.style, aspiration: life.aspiration, wish: life.wish, length, opponents,
       start: {
         ...a,
         parentsInsured: life.parentsInsured, stats: { ...life.stats }, incomeBoost: 1,
@@ -213,6 +214,7 @@ export function lifeToSetup(life, careerId, length, opponents) {
     background: bg.id,
     style: life.style,
     aspiration: life.aspiration,
+    wish: life.wish,
     length,
     opponents,
     start: {
