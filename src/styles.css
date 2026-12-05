@@ -1379,3 +1379,16 @@ body[data-demo="1"] .toast { top: 100px; }
 .rp-next { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; background: #fff7dc; border: 1px solid #f0d58a; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
 .rp-next small { grid-column: 1; opacity: 0.85; }
 .rp-next .btn { grid-column: 2; grid-row: 1 / span 2; }
+
+/* 深色模式:複賽新增元件 */
+:root[data-theme="dark"] .rp-next { background: #3a3215; border-color: #7a6421; color: #f3e6bf; }
+:root[data-theme="dark"] .rp-next small { color: #e2d3a6; }
+:root[data-theme="dark"] .pexp-b { background: rgba(80, 200, 150, 0.1); }
+:root[data-theme="dark"] .pexp-w { color: #f0c36b; }
+:root[data-theme="dark"] .pexp-ex td { border-top-color: rgba(255, 255, 255, 0.1); }
+:root[data-theme="dark"] .wish-tag { background: #4a3c10; color: #ffe08a; }
+:root[data-theme="dark"] .stride button { background: rgba(30, 40, 52, 0.9); color: #e6edf5; border-color: rgba(255, 255, 255, 0.2); }
+:root[data-theme="dark"] .stride button.on { background: var(--green); color: #fff; }
+:root[data-theme="dark"] .action-bar .stride span { background: rgba(30, 40, 52, 0.9); color: #e6edf5; }
+:root[data-theme="dark"] .rp-reg { background: rgba(80, 200, 150, 0.1); }
+:root[data-theme="dark"] .rp-actions .btn.rec { background: #5a2323; border-color: #b55; color: #fff; }

@@ -19,7 +19,7 @@ export default function TrainingLayer() {
     aiHealth().then((h) => { if (alive) setAi(!!h.ai) })
     const onRp = (e) => setPanel({ kind: 'roleplay', ...(e.detail || {}) })
     const onTest = (e) => setPanel({ kind: 'test', phase: e.detail?.phase === 'post' ? 'post' : 'pre' })
-    const onCase = () => setPanel({ kind: 'case' })
+    const onCase = (e) => setPanel({ kind: 'case', caseId: e.detail?.caseId || null })
     const onMgr = (e) => setPanel({ kind: 'manager', learners: e.detail?.learners || null })
     const evs = [['pp-roleplay', onRp], ['pp-test', onTest], ['pp-case', onCase], ['pp-manager', onMgr]]
     for (const [n, f] of evs) window.addEventListener(n, f)
@@ -29,7 +29,7 @@ export default function TrainingLayer() {
   if (!panel) return null
   if (panel.kind === 'roleplay') return <RoleplayCenter game={panel.game} initialClient={panel.client} aiOn={ai} onClose={() => { panel.onClose?.(); close() }} onScored={panel.onScored} />
   if (panel.kind === 'test') return <AssessModal key={panel.phase} phase={panel.phase} onClose={close} />
-  if (panel.kind === 'case') return <CaseChallenge onClose={close} onRoleplay={(client) => setPanel({ kind: 'roleplay', client })} />
+  if (panel.kind === 'case') return <CaseChallenge key={panel.caseId || 'pick'} initialCase={panel.caseId} onClose={close} onRoleplay={(client) => setPanel({ kind: 'roleplay', client })} />
   if (panel.kind === 'manager') return <ManagerDashboard onClose={close} roomLearners={panel.learners} />
   return null
 }

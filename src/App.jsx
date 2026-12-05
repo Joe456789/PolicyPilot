@@ -909,7 +909,7 @@ function GameApp() {
   const strideCtl = !demo && (
     <div className="stride" role="group" aria-label={t('每次擲骰走幾年')}>
       <span>{t('每次擲骰走')}</span>
-      {[1, 2, 3, 5].map((n) => <button key={n} type="button" className={stride === n ? 'on' : ''} aria-pressed={stride === n} onClick={() => setStride(n)} disabled={!!auto}>{t('{n} 年', { n })}</button>)}
+      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" className={stride === n ? 'on' : ''} aria-pressed={stride === n} onClick={() => setStride(n)} disabled={!!auto}>{t('{n} 年', { n })}</button>)}
     </div>
   )
   const centerSlot = (
@@ -1087,7 +1087,6 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
             <div className="train-row" role="group" aria-label={t('訓練中心')}>
               <b>{t('訓練中心')}</b>
               <button className="btn small" onClick={train('pp-roleplay')}>🎭 {t('AI 客戶對練')}</button>
-              <button className="btn small" onClick={train('pp-case')}>⏱️ {t('10 分鐘情境挑戰')}</button>
               <button className="btn small" onClick={train('pp-test', { phase: 'pre' })}>📝 {t('觀念前測')}</button>
               <button className="btn small" onClick={train('pp-manager')}>📊 {t('主管後台')}</button>
             </div>

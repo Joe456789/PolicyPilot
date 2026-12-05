@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CASES, CASE_MINUTES, evaluatePlan, bestPlan, monthly } from '../game/cases.js'
+import { CASES, CASE_MINUTES, evaluatePlan, bestPlan, monthly, caseById } from '../game/cases.js'
 import { PRODUCTS, premiumFor } from '../game/products.js'
 import { clientById } from '../game/clients.js'
 import { addTraining } from '../training.js'
@@ -8,8 +8,9 @@ import { sfx } from '../sfx.js'
 import { t } from '../i18n.js'
 
 // 10 分鐘情境挑戰:看完客戶資料,在預算內配置保障;交卷後用壓力測試和「預算內最佳配置」比較。
-export default function CaseChallenge({ onClose, onRoleplay }) {
-  const [cs, setCs] = useState(null)
+// 現在是「AI 客戶對練」的第 2 步:對練完同一位客戶,接著在預算內幫他配置保障。
+export default function CaseChallenge({ onClose, onRoleplay, initialCase }) {
+  const [cs, setCs] = useState(() => (initialCase ? caseById(initialCase) : null))
   const [round, setRound] = useState(0)
   if (!cs) {
     return (
@@ -17,7 +18,7 @@ export default function CaseChallenge({ onClose, onRoleplay }) {
         <div className="modal rp-pick">
           <header className="modal-h">
             <div>
-              <h2>⏱️ {t('10 分鐘情境挑戰')}</h2>
+              <h2>📋 {t('幫客戶配置保障')}</h2>
               <p className="muted">{t('不用玩完整的一生。看完客戶資料,在 {m} 分鐘內、預算之內幫他配置保障,再用壓力測試看看效果。', { m: CASE_MINUTES })}</p>
             </div>
             <button className="btn" onClick={onClose}>{t('關閉')}</button>
@@ -76,7 +77,7 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
       <div className="modal case">
         <header className="rp-head">
           <span className="rp-ico big" aria-hidden>{cs.icon}</span>
-          <div className="rp-who"><b>{t(cs.title)}</b><small>{t('在預算內配置保障,交卷後用壓力測試評分')}</small></div>
+          <div className="rp-who"><b>{t('第 2 步:幫{who}配置保障', { who: t(cs.title) })}</b><small>{t('① 看客戶資料 ② 在每月預算內選保障 ③ 交卷:系統模擬住院、重病、失能、身故,看你的配置能賠多少,和「預算內最佳配置」比較')}</small></div>
           {!result && <div className={`case-timer ${left < 60 ? 'low' : ''}`} aria-label={t('剩餘時間')}>⏱️ {mm}</div>}
           <button className="btn ghost" onClick={onClose} aria-label={t('關閉')}>✕</button>
         </header>
@@ -115,7 +116,7 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
         )}
         {result && (
           <div className="rp-actions end">
-            <button className="btn primary" onClick={() => onRoleplay(clientById(cs.clientId))}>🎭 {t('跟這位客戶對練')}</button>
+            <button className="btn primary" onClick={() => onRoleplay(clientById(cs.clientId))}>🎭 {t('再跟這位客戶對練一次')}</button>
             <button className="btn" onClick={onRetry}>{t('再挑戰一次')}</button>
             <button className="btn" onClick={onBack}>{t('換一個案例')}</button>
           </div>

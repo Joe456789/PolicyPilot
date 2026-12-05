@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS } from '../game/roleplay.js'
 import { addTraining, loadTraining } from '../training.js'
 import { recommendNext } from '../game/adaptive.js'
+import { CASES } from '../game/cases.js'
+const caseFor = (c) => CASES.find((x) => x.clientId === c?.id) || null
 import { ai } from '../ai.js'
 import { sfx } from '../sfx.js'
 import { t, getLang } from '../i18n.js'
@@ -26,6 +28,7 @@ function ClientPicker({ game, onPick, onClose }) {
           <div>
             <h2>🎭 {t('AI 客戶對練')}</h2>
             <p className="muted">{t('這次換你當理專。挑一位客戶,用 {n} 句話以內了解他、說明清楚、給出適合的建議。', { n: MAX_TURNS })}</p>
+            <p className="muted small">{t('第 1 步:和客戶對話、問出需求 → 第 2 步:在預算內幫他配置保障,看壓力測試結果。')}</p>
           </div>
           <button className="btn" onClick={onClose}>{t('關閉')}</button>
         </header>
@@ -211,7 +214,8 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
           </>
         ) : (
           <div className="rp-actions end">
-            <button className="btn primary" onClick={onRetry}>{t('再練一次')}</button>
+            {caseFor(client) && <button className="btn primary" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('pp-case', { detail: { caseId: caseFor(client).id } })) }}>📋 {t('下一步:幫他配置保障')}</button>}
+            <button className={`btn ${caseFor(client) ? '' : 'primary'}`} onClick={onRetry}>{t('再練一次')}</button>
             <button className="btn" onClick={onBack}>{t('換一位客戶')}</button>
             <button className="btn" onClick={onClose}>{t('關閉')}</button>
           </div>

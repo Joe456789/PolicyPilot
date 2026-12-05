@@ -764,4 +764,10 @@ export default {
   "銷售投資型保單要說明投資風險、各項費用與可能虧損,不得保證收益或把它說成保本。": "When selling investment-linked policies, explain investment risk, all fees and possible losses; never guarantee returns or call it capital-protected.",
   "開始": "Start",
   "黃老闆": "Mr. Huang",
+  "幫客戶配置保障": "Plan the client's coverage",
+  "第 2 步:幫{who}配置保障": "Step 2: plan coverage for {who}",
+  "① 看客戶資料 ② 在每月預算內選保障 ③ 交卷:系統模擬住院、重病、失能、身故,看你的配置能賠多少,和「預算內最佳配置」比較": "① Read the client's details ② Choose coverage within the monthly budget ③ Submit: the system simulates hospitalization, critical illness, disability and death to show how much your plan pays, compared with the best plan within budget",
+  "再跟這位客戶對練一次": "Practice with this client again",
+  "第 1 步:和客戶對話、問出需求 → 第 2 步:在預算內幫他配置保障,看壓力測試結果。": "Step 1: talk with the client and find out their needs → Step 2: plan their coverage within budget and see the stress-test results.",
+  "下一步:幫他配置保障": "Next: plan their coverage",
 }
