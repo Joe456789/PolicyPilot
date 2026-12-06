@@ -14,10 +14,10 @@ export const CASES = [
     products: ['medical', 'critical', 'disability', 'accident', 'life', 'mortgage', 'invlinked'],
     avoid: ['invlinked'],
     scenarios: [
-      { id: 'hospital', title: '住院開刀', w: 2, shock: { cat: 'medical', medicalCost: 300000 }, loss: 300000 },
-      { id: 'cancer', title: '罹患癌症', w: 2, shock: { cat: 'critical', medicalCost: 900000, cancer: true, years: 2 }, loss: 900000 + 1100000 * 0.4 * 2 },
-      { id: 'disabled', title: '重病失能,3 年無法工作', w: 3, shock: { cat: 'disability', medicalCost: 150000, years: 3 }, loss: 150000 + 1100000 * 0.6 * 3 },
-      { id: 'death', title: '不幸身故(太太在家帶小孩)', w: 4, shock: { cat: 'death', mortgage: 8000000 }, loss: 8000000 + 600000 * 5 },
+      { id: 'hospital', title: '住院開刀', basis: '自費醫療約 30 萬(病房差額、自費藥材與手術)', w: 2, shock: { cat: 'medical', medicalCost: 300000 }, loss: 300000 },
+      { id: 'cancer', title: '罹患癌症', basis: '醫療費 90 萬 + 治療 2 年期間收入少 4 成', w: 2, shock: { cat: 'critical', medicalCost: 900000, cancer: true, years: 2 }, loss: 900000 + 1100000 * 0.4 * 2 },
+      { id: 'disabled', title: '重病失能,3 年無法工作', basis: '醫療費 15 萬 + 3 年收入少 6 成', w: 3, shock: { cat: 'disability', medicalCost: 150000, years: 3 }, loss: 150000 + 1100000 * 0.6 * 3 },
+      { id: 'death', title: '不幸身故(太太在家帶小孩)', basis: '房貸 800 萬 + 太太在家帶小孩 5 年的生活費(每年 60 萬)', w: 4, shock: { cat: 'death', mortgage: 8000000 }, loss: 8000000 + 600000 * 5 },
     ],
   },
   {
@@ -27,9 +27,9 @@ export const CASES = [
     products: ['medical', 'ltc', 'accident', 'annuity', 'invlinked'],
     avoid: ['invlinked'],
     scenarios: [
-      { id: 'care', title: '需要長期照顧 3 年', w: 3, shock: { cat: 'ltc' }, loss: 1800000 },
-      { id: 'hospital', title: '住院開刀', w: 2, shock: { cat: 'medical', medicalCost: 350000 }, loss: 350000 },
-      { id: 'fall', title: '跌倒骨折', w: 1, shock: { cat: 'medical', medicalCost: 120000, accident: true }, loss: 120000 },
+      { id: 'care', title: '需要長期照顧 3 年', basis: '長期照顧 3 年,每月約 5 萬(看護或機構)', w: 3, shock: { cat: 'ltc' }, loss: 1800000 },
+      { id: 'hospital', title: '住院開刀', basis: '自費醫療約 35 萬', w: 2, shock: { cat: 'medical', medicalCost: 350000 }, loss: 350000 },
+      { id: 'fall', title: '跌倒骨折', basis: '自費醫療約 12 萬', w: 1, shock: { cat: 'medical', medicalCost: 120000, accident: true }, loss: 120000 },
     ],
   },
   {
@@ -39,9 +39,9 @@ export const CASES = [
     products: ['medical', 'accident', 'disability', 'critical', 'annuity', 'invlinked'],
     avoid: ['annuity', 'invlinked'],
     scenarios: [
-      { id: 'crash', title: '機車事故骨折', w: 3, shock: { cat: 'medical', medicalCost: 180000, accident: true }, loss: 180000 },
-      { id: 'disabled', title: '意外失能,2 年無法工作', w: 3, shock: { cat: 'disability', medicalCost: 120000, years: 2, accident: true }, loss: 120000 + 504000 * 0.6 * 2 },
-      { id: 'hospital', title: '生病住院', w: 2, shock: { cat: 'medical', medicalCost: 150000 }, loss: 150000 },
+      { id: 'crash', title: '機車事故骨折', basis: '自費醫療約 18 萬', w: 3, shock: { cat: 'medical', medicalCost: 180000, accident: true }, loss: 180000 },
+      { id: 'disabled', title: '意外失能,2 年無法工作', basis: '醫療費 12 萬 + 2 年收入少 6 成', w: 3, shock: { cat: 'disability', medicalCost: 120000, years: 2, accident: true }, loss: 120000 + 504000 * 0.6 * 2 },
+      { id: 'hospital', title: '生病住院', basis: '自費醫療約 15 萬', w: 2, shock: { cat: 'medical', medicalCost: 150000 }, loss: 150000 },
     ],
   },
   {
@@ -52,9 +52,9 @@ export const CASES = [
     avoid: ['invlinked'],
     have: { medical: 1 },
     scenarios: [
-      { id: 'stroke', title: '中風,治療 2 年', w: 3, shock: { cat: 'critical', medicalCost: 800000, years: 2 }, loss: 800000 + 1500000 * 0.5 * 2 },
-      { id: 'disabled', title: '失能,3 年無法工作', w: 3, shock: { cat: 'disability', medicalCost: 200000, years: 3 }, loss: 200000 + 1500000 * 0.6 * 3 },
-      { id: 'death', title: '不幸身故', w: 3, shock: { cat: 'death', mortgage: 6000000 }, loss: 6000000 + 1000000 * 10 - 2400000 },
+      { id: 'stroke', title: '中風,治療 2 年', basis: '醫療費 80 萬 + 治療 2 年期間收入少 5 成', w: 3, shock: { cat: 'critical', medicalCost: 800000, years: 2 }, loss: 800000 + 1500000 * 0.5 * 2 },
+      { id: 'disabled', title: '失能,3 年無法工作', basis: '醫療費 20 萬 + 3 年收入少 6 成', w: 3, shock: { cat: 'disability', medicalCost: 200000, years: 3 }, loss: 200000 + 1500000 * 0.6 * 3 },
+      { id: 'death', title: '不幸身故', basis: '房貸 600 萬 + 家人 10 年生活費(每年 100 萬)− 已有壽險 240 萬', w: 3, shock: { cat: 'death', mortgage: 6000000 }, loss: 6000000 + 1000000 * 10 - 2400000 },
     ],
   },
 ]
@@ -70,7 +70,7 @@ export function stressTest(cs, plan) {
   return cs.scenarios.map((sc) => {
     const p = payoutFor(cov, { income: cs.income, ...sc.shock }).total
     const pay = Math.min(p, sc.loss)
-    return { id: sc.id, title: sc.title, w: sc.w, loss: Math.round(sc.loss), payout: Math.round(pay), gap: Math.round(sc.loss - pay), ratio: sc.loss ? pay / sc.loss : 1 }
+    return { id: sc.id, title: sc.title, basis: sc.basis, w: sc.w, loss: Math.round(sc.loss), payout: Math.round(pay), gap: Math.round(sc.loss - pay), ratio: sc.loss ? pay / sc.loss : 1 }
   })
 }
 
@@ -91,15 +91,17 @@ export function evaluatePlan(cs, plan) {
 }
 
 // 預算內的最佳配置:窮舉每項商品的每個級距(最多幾千種組合,瞬間算完)
-export function bestPlan(cs) {
+// 回傳最佳、前幾名「不同的」配置、試了幾種、預算內有幾種:最佳配置不是唯一答案,差 3 分內都算很好
+export function searchPlans(cs, n = 3) {
   const ids = cs.products.filter((id) => !(cs.blocked || []).includes(id) && !(cs.avoid || []).includes(id))
-  let best = null
+  const all = []
+  let tried = 0
   const plan = {}
   const walk = (k) => {
     if (k === ids.length) {
+      tried += 1
       if (monthly(cs, plan) > cs.budget) return
-      const ev = evaluatePlan(cs, plan)
-      if (!best || ev.total > best.ev.total || (ev.total === best.ev.total && ev.premium < best.ev.premium)) best = { plan: { ...plan }, ev }
+      all.push({ plan: { ...plan }, ev: evaluatePlan(cs, plan) })
       return
     }
     const id = ids[k]
@@ -107,5 +109,13 @@ export function bestPlan(cs) {
     delete plan[id]
   }
   walk(0)
-  return best
+  all.sort((a, b) => b.ev.total - a.ev.total || a.ev.premium - b.ev.premium)
+  const best = all[0] || null
+  const top = all.filter((x) => Object.values(x.plan).some((v) => v > 0)).slice(0, n)
+  const near = best ? all.filter((x) => x.ev.total >= best.ev.total - 3).length : 0
+  return { best, top, tried, within: all.length, near }
+}
+
+export function bestPlan(cs) {
+  return searchPlans(cs, 1).best
 }

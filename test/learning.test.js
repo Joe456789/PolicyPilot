@@ -53,3 +53,15 @@ test('每次擲骰走 5 年:擲一次骰就結算 5 年,最後一回合不會超
   assert.equal(one.turn, 1)
   assert.equal(one.lastStride, null)
 })
+
+test('朗讀:依客戶挑自然的聲音,年輕人音調高、長輩慢一點', async () => {
+  const { voiceProfile, pickVoice } = await import('../src/components/voice.js')
+  const young = voiceProfile({ name: '王小姐', age: 26, gender: 'f' })
+  const old = voiceProfile({ name: '陳阿姨', age: 63 })
+  assert.ok(young.pitch > old.pitch && young.rate > old.rate)
+  assert.equal(old.gender, 'f')
+  const voices = [{ name: 'Microsoft Yunjhe Online (Natural)', lang: 'zh-TW' }, { name: 'Microsoft HsiaoChen Online (Natural)', lang: 'zh-TW' }, { name: 'Google 國語', lang: 'zh-TW' }, { name: 'Samantha', lang: 'en-US' }]
+  assert.match(pickVoice(voices, 'zh-TW', 'f').name, /HsiaoChen/)
+  assert.match(pickVoice(voices, 'zh-TW', 'm').name, /Yunjhe/)
+  assert.equal(pickVoice([{ name: 'X', lang: 'fr-FR' }], 'zh-TW', 'f'), null)
+})

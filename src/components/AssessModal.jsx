@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FORMS, gradeTest, compareTests } from '../game/assess.js'
+import { FORMS, gradeTest, compareTests, conceptById, TEST_ABOUT } from '../game/assess.js'
 import { addTraining, loadTraining } from '../training.js'
 import { sfx } from '../sfx.js'
 import { t } from '../i18n.js'
@@ -45,6 +45,11 @@ export default function AssessModal({ phase = 'pre', onClose }) {
             {phase === 'post' && !cmp && <span className="muted">{t('沒有找到前測紀錄,下次可以先做前測再玩。')}</span>}
           </div>
         )}
+        <details className="case-why">
+          <summary>{t('這份測驗是怎麼出的?')}</summary>
+          <p>{t(TEST_ABOUT)}</p>
+          <p className="muted small">{t('交卷後,每一題下面都會顯示考的是哪個觀念,以及出題依據。')}</p>
+        </details>
         <ol className="assess-list">
           {form.map((it, i) => {
             const picked = answers[i]
@@ -59,6 +64,7 @@ export default function AssessModal({ phase = 'pre', onClose }) {
                   ))}
                 </div>
                 {result && <small className="assess-why">{picked === it.answer ? '✓ ' : '✗ '}{t(it.why)}</small>}
+                {result && conceptById(it.c) && <small className="assess-basis">📚 {t('觀念:{name}', { name: t(conceptById(it.c).name) })} · {t('出題依據:')}{t(conceptById(it.c).basis)}</small>}
               </li>
             )
           })}

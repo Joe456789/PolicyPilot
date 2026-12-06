@@ -200,6 +200,7 @@ function HostDesk({ id, onLeave, onBack, onOpenManager }) {
           <b>{room.code}</b>
           <small className="muted">{joinUrl(room.code)}</small>
         </div>
+        {room.status !== 'ended' && <JoinQr code={room.code} expires={room.expires} />}
         <div className="ws-kpis">
           <div><small>{t('學員')}</small><b>{room.members.length}</b></div>
           <div><small>{t('等待對練')}</small><b>{waiting}</b></div>
@@ -368,5 +369,52 @@ export function CheckpointModal({ year, room, me, state, onSelf, onSkip, onConti
         )}
       </div>
     </div>
+  )
+}
+
+// 臨時的加入 QR code:只在這場工作坊有效(講師宣布結束、或 24 小時沒有活動就失效),在瀏覽器裡產生,不經過外部服務
+function JoinQr({ code, expires }) {
+  const [src, setSrc] = useState('')
+  const [big, setBig] = useState(false)
+  const [url, setUrl] = useState(() => joinUrl(code))
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname)
+  // 用 localhost 開啟時,手機掃 localhost 會連不到,改用這台電腦的區網位址(伺服器提供)
+  useEffect(() => {
+    if (!local) { setUrl(joinUrl(code)); return undefined }
+    let alive = true
+    fetch('/api/lan').then((r) => r.json()).then((d) => {
+      const ip = d?.ips?.[0]
+      if (alive && ip) setUrl(`${location.protocol}//${ip}${location.port ? `:${location.port}` : ''}${location.pathname}?room=${code}`)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [code, local])
+  useEffect(() => {
+    let alive = true
+    import('qrcode').then((m) => m.toDataURL(url, { margin: 1, width: 480, errorCorrectionLevel: 'M' })).then((u) => { if (alive) setSrc(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [url])
+  const lanMissing = local && /localhost|127\.|\[::1\]/.test(url)
+  if (!src) return null
+  const until = expires ? new Date(expires).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+  return (
+    <>
+      <button type="button" className="ws-qr" onClick={() => setBig(true)} aria-label={t('放大 QR code')}>
+        <img src={src} alt={t('掃描加入工作坊')} />
+        <small>{t('掃描加入 · 點一下放大投影')}</small>
+        {lanMissing && <small className="ws-qr-warn">{t('⚠ 用 localhost 開啟,手機掃不到;請改用這台電腦的區網 IP 或正式網址開啟')}</small>}
+      </button>
+      {big && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label={t('掃描加入工作坊')} onClick={() => setBig(false)}>
+          <div className="modal ws-qr-big">
+            <h2>{t('掃描加入工作坊')}</h2>
+            <img src={src} alt={t('掃描加入工作坊')} />
+            <p className="ws-qr-code">{t('邀請碼')} <b>{code}</b></p>
+            <p className="muted small">{url}</p>
+            <p className="muted small">{t('這是臨時 QR code:講師宣布結束後就失效;24 小時沒有活動,房間與資料會自動刪除{until}。', { until: until ? t('(目前到 {time})', { time: until }) : '' })}</p>
+            <button className="btn primary" onClick={() => setBig(false)}>{t('關閉')}</button>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

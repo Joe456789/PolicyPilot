@@ -1072,6 +1072,7 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
           <button className="btn ghost" onClick={onRecords}>🏅 {t('成就與戰績')}</button>
           <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-help'))}>📖 {t('玩法說明')}</button>
           <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-codex'))}>📚 {t('觀念圖鑑')}</button>
+          <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-sources'))}>🔎 {t('資料來源與計算方式')}</button>
         </div>
         <div className={`ai-pill ${aiInfo.ai ? '' : 'dim'}`}>{aiInfo.ai ? t('✨ AI 編劇與教練已連線') : t('離線備援模式(使用內建題庫)')}</div>
       </div>

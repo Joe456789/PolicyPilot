@@ -2,6 +2,7 @@ import express from 'express'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
+import os from 'node:os'
 import { aiStatus, generateJson } from './gemini.js'
 import { systemFor, narratePrompt, directorPrompt, askPrompt, advisorPrompt, stagePrompt, coachPrompt, banterPrompt, roleplayPrompt, roleplayReviewPrompt } from './prompts.js'
 import { lookupGlossary } from '../src/game/glossary.js'
@@ -48,6 +49,16 @@ app.use('/api/roleplay', limiter)
 
 const str = (v, n = 400) => String(v ?? '').slice(0, n)
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
+
+// 工作坊 QR code 用:講師用 localhost 開啟時,手機掃不到 localhost,改用這台電腦的區網位址
+// 只回私有網段(10.x、172.16-31.x、192.168.x),而且只回給從本機連進來的請求
+const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
+app.get('/api/lan', (req, res) => {
+  const ip = String(req.socket.remoteAddress || '')
+  if (!/^(::1|127\.|::ffff:127\.)/.test(ip)) return res.json({ ips: [] })
+  const ips = Object.values(os.networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal && PRIVATE.test(n.address)).map((n) => n.address)
+  res.json({ ips: [...new Set(ips)].slice(0, 4), port: Number(req.socket.localPort) || null })
+})
 
 app.get('/api/health', (_req, res) => res.json({ ...aiStatus(), usedToday: day.total, capToday: GLOBAL_DAY }))
 
@@ -298,7 +309,7 @@ function roomCall(res, fn) {
   try {
     res.json({ ok: true, data: fn() })
   } catch (e) {
-    const status = { not_found: 404, forbidden: 403, full: 409, busy: 503, bad_request: 400 }[e.code] || 500
+    const status = { not_found: 404, forbidden: 403, full: 409, closed: 410, busy: 503, bad_request: 400 }[e.code] || 500
     if (status === 500) console.error('[rooms]', e.message)
     res.status(status).json({ ok: false, error: e.code || 'error' })
   }

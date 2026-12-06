@@ -5,7 +5,7 @@
 // 客戶名字與情境是虛構的教學案例。
 export const CLIENTS = [
   {
-    id: 'newhome', icon: '🏠', name: '林先生', age: 32, risk: '穩健型',
+    id: 'newhome', level: 1, gender: 'm', icon: '🏠', name: '林先生', age: 32, risk: '穩健型',
     title: '剛辦房貸的新手爸爸',
     brief: '32 歲工程師,剛在銀行辦了 800 萬房貸,太太懷孕中。',
     goal: '來分行辦房貸對保,順便了解一下保險。',
@@ -36,7 +36,7 @@ export const CLIENTS = [
     },
   },
   {
-    id: 'retiree', icon: '👵', name: '陳阿姨', age: 63, risk: '保守型',
+    id: 'retiree', level: 2, gender: 'f', icon: '👵', name: '陳阿姨', age: 63, risk: '保守型',
     title: '定存到期的退休族',
     brief: '63 歲退休會計,定存 600 萬下個月到期。',
     goal: '想讓到期的定存「每個月多一點收入」。',
@@ -68,7 +68,7 @@ export const CLIENTS = [
     },
   },
   {
-    id: 'young', icon: '🛵', name: '王小姐', age: 26, risk: '積極型',
+    id: 'young', level: 1, gender: 'f', icon: '🛵', name: '王小姐', age: 26, risk: '積極型',
     title: '想開始投資的小資族',
     brief: '26 歲行銷專員,剛開戶想定期定額買 ETF。',
     goal: '想問投資,覺得自己年輕不需要保險。',
@@ -100,7 +100,7 @@ export const CLIENTS = [
     },
   },
   {
-    id: 'family', icon: '👨‍👩‍👧‍👦', name: '張先生', age: 41, risk: '穩健型',
+    id: 'family', level: 2, gender: 'm', icon: '👨‍👩‍👧‍👦', name: '張先生', age: 41, risk: '穩健型',
     title: '雙薪家庭的業務主管',
     brief: '41 歲業務主管,雙薪、兩個小孩,五年前買過一張投資型保單。',
     goal: '同事中風後,想檢查自己的保障夠不夠。',
@@ -132,7 +132,7 @@ export const CLIENTS = [
   },
   // 工作坊回饋:增加高資產與中小企業主的情境
   {
-    id: 'wealthy', icon: '💼', name: '吳董', age: 58, risk: '穩健型',
+    id: 'wealthy', level: 3, gender: 'm', icon: '💼', name: '吳董', age: 58, risk: '穩健型',
     title: '想規劃傳承的高資產客戶',
     brief: '58 歲建設公司退休高層,名下有房產、股票與美元存款。',
     goal: '聽朋友說「用美元分紅保單做傳承」,想了解適不適合。',
@@ -162,7 +162,7 @@ export const CLIENTS = [
     },
   },
   {
-    id: 'sme', icon: '🏭', name: '黃老闆', age: 45, risk: '積極型',
+    id: 'sme', level: 3, gender: 'm', icon: '🏭', name: '黃老闆', age: 45, risk: '積極型',
     title: '小型工廠老闆',
     brief: '45 歲經營 20 人的五金工廠,公司的貸款由他個人擔保。',
     goal: '銀行來談企業週轉金,順便請理專看看他個人的保障。',

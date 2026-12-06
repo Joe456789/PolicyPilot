@@ -56,3 +56,12 @@ test('工作坊:開房、加入、同組理專完成玩家的階段對練', () =
   assert.throws(() => joinRoom('ZZZZZ', { name: 'x' }), (e) => e.code === 'not_found')
   assert.throws(() => joinRoom(code, { name: '  ' }), (e) => e.code === 'bad_request')
 })
+
+test('講師宣布結束後,邀請碼失效(QR code 是臨時的)', () => {
+  resetRooms()
+  const { code, hostKey } = createRoom({ title: 'T' })
+  joinRoom(code, { name: '小明', team: 1, role: 'player' })
+  const v = hostAction(code, { hostKey, action: 'end' })
+  assert.ok(v.expires > Date.now())
+  assert.throws(() => joinRoom(code, { name: '小華', team: 1, role: 'player' }), (e) => e.code === 'closed')
+})

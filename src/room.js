@@ -41,6 +41,7 @@ export const roomApi = {
 export const ROOM_ERRORS = {
   not_found: '找不到這個邀請碼,請確認大小寫與數字',
   full: '這場工作坊人數已滿',
+  closed: '這場工作坊已經結束,邀請碼已失效',
   forbidden: '身分驗證失敗,請重新加入',
   static: '網頁版(GitHub Pages)沒有伺服器,工作坊要用本機或雲端部署的完整版',
   offline: '連不到伺服器,請確認網路',

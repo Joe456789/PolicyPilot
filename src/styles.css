@@ -1392,3 +1392,31 @@ body[data-demo="1"] .toast { top: 100px; }
 :root[data-theme="dark"] .action-bar .stride span { background: rgba(30, 40, 52, 0.9); color: #e6edf5; }
 :root[data-theme="dark"] .rp-reg { background: rgba(80, 200, 150, 0.1); }
 :root[data-theme="dark"] .rp-actions .btn.rec { background: #5a2323; border-color: #b55; color: #fff; }
+
+/* 對練客戶難度 */
+.rp-level { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.72em; font-weight: 700; vertical-align: middle; }
+.rp-level.lv-1 { background: #dcfce7; color: #166534; }
+.rp-level.lv-2 { background: #fef3c7; color: #92400e; }
+.rp-level.lv-3 { background: #fee2e2; color: #991b1b; }
+:root[data-theme="dark"] .rp-level.lv-1 { background: #14532d; color: #bbf7d0; }
+:root[data-theme="dark"] .rp-level.lv-2 { background: #78350f; color: #fde68a; }
+:root[data-theme="dark"] .rp-level.lv-3 { background: #7f1d1d; color: #fecaca; }
+
+/* 配置保障:為什麼、怎麼算 */
+.case-why { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); line-height: 1.6; }
+.case-why summary { cursor: pointer; font-weight: 700; }
+.case-why ul, .case-why ol { margin: 6px 0; padding-left: 20px; }
+.case-why p { margin: 6px 0; }
+.case-good { color: #15803d; font-weight: 700; }
+:root[data-theme="dark"] .case-good { color: #86efac; }
+
+/* 工作坊臨時 QR code */
+.ws-qr { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: zoom-in; }
+.ws-qr img { width: 120px; height: 120px; image-rendering: pixelated; }
+.ws-qr small { color: #334155; font-size: 11px; }
+.ws-qr-big { text-align: center; max-width: 560px; }
+.ws-qr-big img { width: min(70vw, 420px); height: auto; background: #fff; padding: 12px; border-radius: 12px; image-rendering: pixelated; }
+.ws-qr-code { font-size: 22px; letter-spacing: 2px; }
+.ws-qr-code b { font-size: 34px; letter-spacing: 6px; }
+.assess-basis { display: block; margin-top: 4px; color: var(--muted, #64748b); font-size: 12px; line-height: 1.5; }
+.ws-qr-warn { color: #b45309 !important; max-width: 160px; text-align: center; }

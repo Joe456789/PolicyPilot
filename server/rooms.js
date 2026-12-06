@@ -66,6 +66,8 @@ function note(room, text, now) {
 export function joinRoom(code, { name, team, role } = {}, now = Date.now()) {
   const room = getRoom(code)
   if (!room) throw Object.assign(new Error('no room'), { code: 'not_found' })
+  // 講師宣布結束後,邀請碼與 QR code 就失效,不再接受新學員
+  if (room.status === 'ended') throw Object.assign(new Error('closed'), { code: 'closed' })
   if (room.members.size >= MAX_MEMBERS) throw Object.assign(new Error('full'), { code: 'full' })
   const nm = str(name, 12)
   if (!nm) throw Object.assign(new Error('name'), { code: 'bad_request' })
@@ -178,7 +180,7 @@ export function viewRoom(room, { self = null, host = false } = {}) {
     // 對練用的客戶設定只給同組的人(理專要用)
     ...(m.client && (host || (self && room.members.get(self)?.team === m.team)) ? { client: m.client } : {}),
   }))
-  return { code: room.code, title: room.title, status: room.status, checkpoints: room.checkpoints, years: room.years, members, log: room.log.slice(0, 12) }
+  return { code: room.code, title: room.title, status: room.status, expires: room.touched + TTL, checkpoints: room.checkpoints, years: room.years, members, log: room.log.slice(0, 12) }
 }
 
 export function readRoom(code, { id, token: tok, hostKey } = {}) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CASES, CASE_MINUTES, evaluatePlan, bestPlan, monthly, caseById } from '../game/cases.js'
+import { CASES, CASE_MINUTES, evaluatePlan, searchPlans, monthly, caseById } from '../game/cases.js'
 import { PRODUCTS, premiumFor } from '../game/products.js'
 import { clientById } from '../game/clients.js'
 import { addTraining } from '../training.js'
@@ -49,7 +49,8 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
   const [left, setLeft] = useState(CASE_MINUTES * 60)
   const [result, setResult] = useState(null)
   const started = useRef(Date.now())
-  const best = useMemo(() => bestPlan(cs), [cs])
+  const search = useMemo(() => searchPlans(cs, 3), [cs])
+  const best = search.best
   const prem = monthly(cs, plan)
   const ctx = { mortgage: cs.mortgage }
 
@@ -83,6 +84,7 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
         </header>
         <ul className="case-facts">{cs.facts.map((f, i) => <li key={i}>{t(f)}</li>)}</ul>
         {cs.have && <p className="muted small">{t('已有:{list}', { list: desc(cs.have) })}</p>}
+        <CaseHowto cs={cs} open={!result} />
 
         {!result ? (
           <>
@@ -112,7 +114,7 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
             <button className="btn primary wide" onClick={() => submit(false)}>{t('交卷,看壓力測試')}</button>
           </>
         ) : (
-          <CaseResult cs={cs} result={result} best={best} desc={desc} plan={plan} />
+          <CaseResult cs={cs} result={result} best={best} search={search} desc={desc} plan={plan} />
         )}
         {result && (
           <div className="rp-actions end">
@@ -126,7 +128,7 @@ function Challenge({ cs, onBack, onRetry, onClose, onRoleplay }) {
   )
 }
 
-function CaseResult({ cs, result, best, desc, plan }) {
+function CaseResult({ cs, result, best, search, desc, plan }) {
   const { ev } = result
   const bestRows = Object.fromEntries(best.ev.rows.map((r) => [r.id, r]))
   return (
@@ -137,6 +139,11 @@ function CaseResult({ cs, result, best, desc, plan }) {
         <div className="rp-total best"><b>{best.ev.total}</b><span>/100 · {t('預算內最佳配置')}</span></div>
       </div>
       <p className="muted small">{t('保障 {a}/70 · 預算 {b}/20 · 適合度 {c}/10', { a: ev.parts.protect, b: ev.parts.budget, c: ev.parts.fit })}</p>
+      <p className={ev.total >= best.ev.total - 3 ? 'case-good' : 'muted'}>
+        {ev.total >= best.ev.total - 3
+          ? t('🎉 和最佳配置只差 {d} 分以內,這就是一份很好的配置。', { d: 3 })
+          : t('你的配置達到「預算內最佳」的 {pct}%。看看下面的缺口,哪一個風險還沒補上?', { pct: Math.round((ev.total / Math.max(1, best.ev.total)) * 100) })}
+      </p>
       <div className="table-wrap">
         <table className="case-table">
           <thead><tr><th>{t('如果發生')}</th><th>{t('損失')}</th><th>{t('你的缺口')}</th><th>{t('最佳配置的缺口')}</th></tr></thead>
@@ -154,9 +161,48 @@ function CaseResult({ cs, result, best, desc, plan }) {
       </div>
       <p><b>{t('你的配置:')}</b>{desc(plan)}{t('(每月 {amt} 元)', { amt: ev.premium.toLocaleString('en-US') })}</p>
       <p><b>{t('預算內最佳配置:')}</b>{desc(best.plan)}{t('(每月 {amt} 元)', { amt: best.ev.premium.toLocaleString('en-US') })}</p>
+      <details className="case-why">
+        <summary>{t('「預算內最佳配置」是怎麼來的?為什麼不是 100 分?')}</summary>
+        <ul>
+          <li>{t('電腦把每項商品的每個級距都組合一遍,共試了 {n} 種,其中 {m} 種在預算內;每一種都用同一套壓力測試打分數,挑最高分的。', { n: search.tried, m: search.within })}</li>
+          <li>{t('最高分不是 100,是因為這個預算不夠把每個風險都補滿。{best} 分代表「每月 {b} 元最多只能做到這樣」,所以請和它比,而不是和 100 比。', { best: best.ev.total, b: cs.budget.toLocaleString('en-US') })}</li>
+          <li>{t('最佳配置不是唯一答案:和最佳差 3 分以內的配置共有 {k} 種,都算很好。實務上還要考慮客戶的偏好,例如寧可多留現金。', { k: search.near })}</li>
+          <li>{t('不適合的商品(例如投資型保單)不列入最佳配置的搜尋,因為它不是用來轉移這些風險的。')}</li>
+        </ul>
+        <p><b>{t('分數前幾名的配置:')}</b></p>
+        <ol>{search.top.map((x, i) => <li key={i}>{x.ev.total} {t('分')} · {desc(x.plan)}{t('(每月 {amt} 元)', { amt: x.ev.premium.toLocaleString('en-US') })}</li>)}</ol>
+      </details>
       {ev.overBudget && <p className="warn">⚠ {t('超出客戶的預算。保障再好,客戶繳不起就會中途解約。')}</p>}
       {ev.avoided.map((id) => <p key={id} className="warn">⚠ {t('「{name}」不適合這位客戶:它不是用來轉移風險的,也不符合客戶的狀況。', { name: t(PRODUCTS[id].name) })}</p>)}
       <p className="muted small">{t('壓力測試與最佳配置都由規則引擎計算(同一份保險給付規則),保費與給付為教學用簡化模型。')}</p>
     </section>
+  )
+}
+
+// 「為什麼要做這一步、分數怎麼算、資料從哪裡來」:講師最常被問的問題,直接寫在畫面上
+function CaseHowto({ cs, open }) {
+  const wsum = cs.scenarios.reduce((a, sc) => a + sc.w, 0)
+  return (
+    <details className="case-why" open={open}>
+      <summary>❓ {t('為什麼要做這一步?分數怎麼算?')}</summary>
+      <p>{t('對練時你問出了客戶的需求;真正的工作是:客戶每個月只拿得出 {b} 元,不可能每種保險都買足,你要決定「先保哪個風險、保多少」。這就是保險規劃。', { b: cs.budget.toLocaleString('en-US') })}</p>
+      <p><b>{t('交卷後,系統假設下面這幾件事真的發生,算你的配置能賠多少:')}</b></p>
+      <div className="table-wrap">
+        <table className="case-table">
+          <thead><tr><th>{t('如果發生')}</th><th>{t('重要度')}</th><th>{t('損失')}</th><th>{t('損失怎麼估')}</th></tr></thead>
+          <tbody>
+            {cs.scenarios.map((sc) => (
+              <tr key={sc.id}><td>{t(sc.title)}</td><td>{'★'.repeat(sc.w)}</td><td>{wan(Math.round(sc.loss))}</td><td><small>{t(sc.basis || '')}</small></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>{t('保障 70 分:每件事「保險賠的錢 ÷ 損失」,依重要度加權平均後 × 70。重要度越高(★ 越多)的風險,補上缺口加的分越多(這個案例的總重要度是 {w})。', { w: wsum })}</li>
+        <li>{t('預算 20 分:保費在預算內就滿分;每超出預算 5% 扣 2 分。客戶繳不起,保單就會中途解約。')}</li>
+        <li>{t('適合度 10 分:每選一項不適合這位客戶的商品扣 5 分(例如把投資型保單當保障)。')}</li>
+      </ul>
+      <p className="muted small">{t('資料從哪裡來:客戶資料是虛構的教學案例;損失金額是依案例資料估算的教學假設(醫療自費、收入減少的比例與年數、房貸與家人生活費);保險怎麼賠、保費多少,和遊戲用同一套規則,是教學用簡化模型,不是真實商品條款或費率。重要度由團隊依「這個年紀、這個家庭最可能遇到、衝擊最大」設定。')}</p>
+    </details>
   )
 }

@@ -1,3 +1,4 @@
+import { voiceProfile, pickVoice } from './voice.js'
 import { useEffect, useRef, useState } from 'react'
 import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS } from '../game/roleplay.js'
 import { addTraining, loadTraining } from '../training.js'
@@ -16,6 +17,8 @@ export default function RoleplayCenter({ game, initialClient, aiOn, onClose, onS
   if (!client) return <ClientPicker game={game} onPick={setClient} onClose={onClose} />
   return <Session key={`${client.id}-${round}`} client={client} aiOn={aiOn} onScored={onScored} onBack={() => setClient(null)} onRetry={() => setRound((r) => r + 1)} onClose={onClose} />
 }
+
+const LEVELS = { 1: '入門', 2: '進階', 3: '挑戰' }
 
 function ClientPicker({ game, onPick, onClose }) {
   const mine = game ? clientFromGame(game) : null
@@ -45,7 +48,7 @@ function ClientPicker({ game, onPick, onClose }) {
               <button type="button" className="rp-client-card" onClick={() => { sfx.click(); onPick(c) }}>
                 <span className="rp-ico" aria-hidden>{c.icon}</span>
                 <span className="rp-ct">
-                  <b>{t(c.name)} · {t('{age} 歲', { age: c.age })}</b>
+                  <b>{t(c.name)} · {t('{age} 歲', { age: c.age })} {c.level && <span className={`rp-level lv-${c.level}`}>{t(LEVELS[c.level])}</span>}</b>
                   <span className="rp-tag">{t(c.title)}</span>
                   <small>{t(c.brief)}</small>
                   <small className="muted">{t('風險屬性:{risk}', { risk: t(c.risk) })}</small>
@@ -74,16 +77,31 @@ const payload = (c) => ({
 const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 const voiceLang = () => (getLang() === 'en' ? 'en-US' : 'zh-TW')
-function speak(text) {
+// 讓朗讀不那麼像機器:挑系統裡最自然的聲音(Natural/Online/Neural 等),
+// 依客戶性別選男/女聲,依年齡調整音高與語速,並一句一句念、問句尾音上揚
+function speak(text, client) {
   if (!canSpeak || !text) return
   try {
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = voiceLang()
-    u.rate = 1.05
-    window.speechSynthesis.speak(u)
+    const synth = window.speechSynthesis
+    synth.cancel()
+    const lang = voiceLang()
+    const p = voiceProfile(client)
+    const voice = pickVoice(synth.getVoices() || [], lang, p.gender)
+    const parts = String(text).match(/[^。！？!?…]+[。！？!?…]*/g) || [text]
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part.trim())
+      u.lang = lang
+      if (voice) u.voice = voice
+      const ask = /[？?]\s*$/.test(part)
+      const exclaim = /[！!]\s*$/.test(part)
+      // 每句略微起伏,問句與驚嘆句音調高一點,聽起來比較像在聊天
+      u.pitch = Math.min(2, p.pitch + (ask ? 0.12 : exclaim ? 0.08 : (i % 2 ? -0.03 : 0.03)))
+      u.rate = p.rate + (exclaim ? 0.05 : 0)
+      synth.speak(u)
+    })
   } catch { /* 忽略 */ }
 }
+if (canSpeak) { try { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices() } catch { /* 忽略 */ } }
 const TTS_KEY = 'policypilot.rp.tts'
 
 function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
@@ -124,7 +142,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
     const voiced = aiOn ? await ai.roleplay({ client: payload(client), history: session.msgs.slice(-12), advisor: said, plan: reply, trust: next.trust }) : null
     setBusy(false)
     setSession({ ...next, msgs: [...withoutReply, { role: 'client', text: voiced?.reply || reply, ai: !!voiced }] })
-    if (tts) speak(voiced?.reply || reply)
+    if (tts) speak(voiced?.reply || reply, client)
     if (next.trust < session.trust - 10) sfx.bad?.()
   }
 
