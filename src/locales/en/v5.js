@@ -770,4 +770,8 @@ export default {
   "再跟這位客戶對練一次": "Practice with this client again",
   "第 1 步:和客戶對話、問出需求 → 第 2 步:在預算內幫他配置保障,看壓力測試結果。": "Step 1: talk with the client and find out their needs → Step 2: plan their coverage within budget and see the stress-test results.",
   "下一步:幫他配置保障": "Next: plan their coverage",
+  "1 年(每年都擲骰)": "1 year (roll every year)",
+  "{n} 年(擲一次骰走 {n} 年)": "{n} years (one roll moves {n} years)",
+  "{a}~{b} 歲這 {n} 年": "Ages {a}–{b}: these {n} years",
+  "這次擲骰走了 {n} 年,淨資產 {d}。下面是最後一年({age} 歲)的明細。": "This roll covered {n} years; net worth {d}. Below are the details of the last year (age {age}).",
 }

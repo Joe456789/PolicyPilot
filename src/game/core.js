@@ -117,6 +117,7 @@ export function createGame(setup, seed = Math.floor(Math.random() * 100000)) {
     },
     career,
     length: length.id,
+    stride: Math.max(1, Math.min(5, Math.round(Number(setup.stride) || 1))), // 每次擲骰走幾年
     // 市場行情:null = 模擬行情;{ mode: 'history', start } = 照台股真實歷史走
     market: normalizeMarket(setup.market),
     // 太長的局最多玩到 90 歲

@@ -13,7 +13,7 @@ import { useArt, sceneArtIds } from '../art.js'
 const STAT = [['health', '健康', '💪'], ['study', '學業', '📚'], ['social', '人緣', '🤝'], ['finance', '財商', '💰']] // i18n-ignore 顯示時用 t(n)
 
 // 成長篇:0 ~ 21 歲。每個階段一張事件卡,像「選擇人生」一樣一路做選擇。
-export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart, roomMode = false }) {
+export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart, roomMode = false, stride = 1, setStride }) {
   const [shown, setShown] = useState(false)
   const [journey, setJourney] = useState(null)
   const prevAge = useRef(0)
@@ -95,6 +95,13 @@ export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose
                 <option value={0}>{t('不要(單人)')}</option><option value={1}>{t('1 位')}</option><option value={2}>{t('2 位')}</option><option value={3}>{t('3 位')}</option>
               </select>
             </label></>}
+            {setStride && (
+              <label>{t('每次擲骰走幾年')}
+                <select id="stride" value={stride} onChange={(e) => setStride(Number(e.target.value))}>
+                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? t('1 年(每年都擲骰)') : t('{n} 年(擲一次骰走 {n} 年)', { n })}</option>)}
+                </select>
+              </label>
+            )}
             {setHistStart && (
               <label>{t('股市行情')}
                 <select id="hist" value={histStart} onChange={(e) => setHistStart(Number(e.target.value))}>

@@ -92,7 +92,7 @@ function GameApp() {
   const [muted, setMuted] = useState(sfx.isMuted())
   const [botFast, setBotFast] = useState(false)
   const [auto, setAuto] = useState(null) // 電腦託管:{ persona, left };self = 自己的規劃,一次擲骰走好幾年
-  const [stride, setStride] = useState(1) // 每次擲骰走幾年(工作坊回饋:讓玩家自己決定節奏)
+  const [stride, setStride] = useState(1) // 每次擲骰走幾年(開局前設定,1~5 年)
   const [inspect, setInspect] = useState(null) // 點棋盤看格子說明
   const [demo, setDemo] = useState(null) // 展示模式:{ paused, fast, done }
   const [drawer, setDrawer] = useState(null)
@@ -305,14 +305,8 @@ function GameApp() {
   const autoRef = useRef(null)
   autoRef.current = auto
   function stopAuto(msg) {
-    const self = autoRef.current?.self
     setAuto(null)
-    if (msg) showToast({ icon: self ? '🎲' : '🤖', title: self ? t('這次擲骰走完了') : t('電腦託管結束'), text: msg, tone: '' }, 2200)
-  }
-  // 一次走好幾年:保留玩家自己的保障與投資,自動擲骰;遇到要做決定的事件、理賠、小遊戲會停下來讓玩家處理
-  function startStride(n) {
-    sfx.unlock()
-    setAuto({ persona: 'balanced', left: n, self: true })
+    if (msg) showToast({ icon: '🤖', title: t('電腦託管結束'), text: msg, tone: '' }, 2200)
   }
   const planBotted = useRef(false)
   const cpOpenRef = useRef(false)
@@ -365,15 +359,6 @@ function GameApp() {
     const wait = (yearOpen ? (slow ? 1600 : 200) : g.phase === 'scene' && g.scene?.kind === 'minigame' ? (demo && slow ? 1500 : 250) : slow ? 1000 : 150) * dw
     const id = setTimeout(() => {
       const persona = PERSONAS.find((p) => p.id === auto.persona) || PERSONAS[0]
-      if (auto.self) {
-        if (planOpen || yearOpen) return yearOpen ? onYearNext() : undefined
-        const cur = human()
-        if (cur.phase === 'ended') return
-        if (cur.phase === 'plan') return auto.left <= 0 ? stopAuto(t('換你規劃下一步。')) : onRoll()
-        if (bonusWait && canRollAgain(cur)) return onRollAgain()
-        if (cur.phase === 'result' && !claimPending(cur)) { if (!hasMinor(cur) && !canRollAgain(cur)) setAuto((a) => a && { ...a, left: a.left - 1 }); return onContinue() }
-        return
-      }
       if (planOpen) {
         // 先讓電腦理專在規劃視窗裡配置好(觀眾看得到),下一拍再關掉視窗
         if (!planBotted.current) { planBotted.current = true; commit(0, botPlan(human(), persona, { keep: true })); return }
@@ -430,7 +415,7 @@ function GameApp() {
     // 工作坊:人生長度跟著講師的設定,對手就是同房的其他玩家(不加電腦對手)
     const rl = roomPlayer && roomRef.current ? { 12: 'short', 20: 'standard', 30: 'long' }[roomRef.current.years] : null
     const opp = roomPlayer ? 0 : opponents
-    startAdult({ ...lifeToSetup(life, careerId, rl || length, opp), market: histStart ? { mode: 'history', start: histStart } : null }, opp)
+    startAdult({ ...lifeToSetup(life, careerId, rl || length, opp), stride, market: histStart ? { mode: 'history', start: histStart } : null }, opp)
   }
 
   // 工作坊玩家:從房間畫面進入自己的人生(有同一場的存檔就接著玩)
@@ -832,7 +817,7 @@ function GameApp() {
 
   // 工作坊:到了講師設定的年份,先暫停,讓同組的理專幫你做保障健檢(AI 客戶就是你這局的狀況)
   const meInRoom = room && roomPlayer ? room.members.find((m) => m.id === roomPlayer.id) : null
-  const cpYear = g && room && roomPlayer && g.phase === 'plan' && g.turn > 0 && g.turn < g.years && room.checkpoints.includes(g.turn) && !cpSkip[g.turn] ? g.turn : 0
+  const cpYear = g && room && roomPlayer && g.phase === 'plan' && g.turn > 0 && g.turn < g.years && (room.checkpoints.find((c) => c <= g.turn && !cpSkip[c] && !cpAck[c]) || 0)
   const cpState = cpYear ? meInRoom?.checkpoints?.[cpYear] || null : null
   const cpOpen = !!cpYear && !cpAck[cpYear] && screen === 'game' && !demo
   cpOpenRef.current = cpOpen
@@ -882,6 +867,8 @@ function GameApp() {
         setLength={setLength}
         opponents={opponents}
         setOpponents={setOpponents}
+        stride={stride}
+        setStride={setStride}
         histStart={histStart}
         setHistStart={setHistStart}
         roomMode={!!roomPlayer}
@@ -900,21 +887,11 @@ function GameApp() {
 
   const rollButton = waitBonus
     ? <button className="btn primary big" onClick={onRollAgain} disabled={busy || !!auto} aria-label={t('雙骰!再擲一次')}><Dices size={22} aria-hidden /> {t('雙骰!再擲一次')}</button>
-    : <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto || cpOpen} aria-label={g.hospitalTurns > 0 ? t('住院休養') : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {t('擲骰子')}</>}</button>
+    : <button className="btn primary big" onClick={onRoll} disabled={g.phase !== 'plan' || busy || planOpen || !!stage || !!auto || cpOpen} aria-label={g.hospitalTurns > 0 ? t('住院休養') : (g.stride || 1) > 1 ? t('擲骰子(走 {n} 年)', { n: g.stride }) : t('擲骰子')}>{g.hospitalTurns > 0 ? <><BedDouble size={20} aria-hidden /> {t('住院休養(跳過這回合)')}</> : <><Dices size={22} aria-hidden /> {(g.stride || 1) > 1 ? t('擲骰子(走 {n} 年)', { n: g.stride }) : t('擲骰子')}</>}</button>
 
-  const canStride = !waitBonus && g.phase === 'plan' && !g.hospitalTurns && !demo
-  const mainRoll = canStride && stride > 1
-    ? <button className="btn primary big" onClick={() => startStride(stride)} disabled={busy || planOpen || !!stage || !!auto || cpOpen}><Dices size={22} aria-hidden /> {t('擲骰子(走 {n} 年)', { n: stride })}</button>
-    : rollButton
-  const strideCtl = !demo && (
-    <div className="stride" role="group" aria-label={t('每次擲骰走幾年')}>
-      <span>{t('每次擲骰走')}</span>
-      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" className={stride === n ? 'on' : ''} aria-pressed={stride === n} onClick={() => setStride(n)} disabled={!!auto}>{t('{n} 年', { n })}</button>)}
-    </div>
-  )
   const centerSlot = (
     <div className="center-actions">
-      {mainRoll}
+      {rollButton}
     </div>
   )
 
@@ -950,18 +927,17 @@ function GameApp() {
               <Avatar look={g.player.look} size={30} ring={false} />
               <span><b>{t('{age} 歲', { age: g.age })}</b> · {t('第 {n} / {m} 年', { n: Math.min(g.turn + 1, g.years), m: g.years })}{histYearOf(g) ? ` · ${t('台股 {year} 年', { year: histYearOf(g).year })}` : ''}{players.length > 1 && activeIdx > 0 ? ` · ${t('{name}的回合', { name: players[activeIdx].name })}` : ''}</span>
             </div>
-            {auto && !demo && <div className="auto-chip" role="status"><i className="pulse" aria-hidden /> {auto.self ? t('連續擲骰中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : Number.isFinite(auto.left) ? t('電腦託管中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : t('電腦託管中 · 到結束')} <button onClick={() => stopAuto()}>{t('接手')}</button></div>}
+            {auto && !demo && <div className="auto-chip" role="status"><i className="pulse" aria-hidden /> {Number.isFinite(auto.left) ? t('電腦託管中 · 還剩 {n} 年', { n: Math.max(0, auto.left) }) : t('電腦託管中 · 到結束')} <button onClick={() => stopAuto()}>{t('接手')}</button></div>}
             <Toast toast={toast} />
             <Popups items={popups} />
             {use3d && (
               <div className="action-bar">
-                {mainRoll}
+                {rollButton}
                 <button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button>
                 <button className="btn big2" onClick={() => setAskOpen(true)} disabled={busy}><MessageCircle size={18} aria-hidden /> {t('問理專')}</button>
-                {strideCtl}
               </div>
             )}
-            {!use3d && <div className="action-bar">{centerSlot}<button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button><button className="btn big2" onClick={() => setAskOpen(true)}>💬 {t('問理專')}</button>{strideCtl}</div>}
+            {!use3d && <div className="action-bar">{centerSlot}<button className="btn big2" onClick={() => { setPlanTab('cover'); setPlanOpen(true) }} disabled={g.phase !== 'plan' || busy || !!auto}><ShieldCheck size={18} aria-hidden /> {t('規劃與理財')}</button><button className="btn big2" onClick={() => setAskOpen(true)}>💬 {t('問理專')}</button></div>}
           </div>
           <Confetti burst={burst} />
         </main>

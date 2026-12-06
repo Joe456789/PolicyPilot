@@ -107,7 +107,8 @@ export function YearModal({ s, onNext, last }) {
     <div className="overlay" role="dialog" aria-modal="true" aria-label={t('年度結算')}>
       <div className="modal year">
         <div className="card-top"><span className="card-kind">{t('年度結算')}</span></div>
-        <h2 className="card-title">{t('{age} 歲這一年', { age: h.age })}</h2>
+        <h2 className="card-title">{s.lastStride ? t('{a}~{b} 歲這 {n} 年', { a: s.lastStride.age0, b: s.lastStride.age1, n: s.lastStride.n }) : t('{age} 歲這一年', { age: h.age })}</h2>
+        {s.lastStride && <p className="callout">🎲 {t('這次擲骰走了 {n} 年,淨資產 {d}。下面是最後一年({age} 歲)的明細。', { n: s.lastStride.n, d: signed(s.lastStride.nw1 - s.lastStride.nw0), age: h.age })}</p>}
         {s.ended?.reason === 'bankrupt' && (
           <p className="callout bad">💥 {t('破產出局!現金、投資、借款額度都用完,地產與房子也被低價拍賣,仍缺 {amt}。你的人生到此結束,將以目前的人生積分排名(破產者排在存活者之後)。', { amt: wan(s.ended.debt) })}</p>
         )}

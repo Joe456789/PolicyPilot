@@ -238,211 +238,230 @@ export function ackStage(state) {
 
 // ---------- 年度結算 ----------
 
+// 每次擲骰走幾年(開局設定 s.stride,1~5):擲一次骰、處理完事件後,一口氣結算 N 年;
+// 第 2 年起是「平靜的一年」(沒有棋盤事件),但收入、支出、保費、投資、房貸與人生階段照常計算。
 export function endYear(state) {
   return run(state, (s, rng) => {
     if (s.phase !== 'result') return
-
-    if (s.ended && s.ended.reason === 'death') {
-      s.history.push(snapshot(s, { effIncome: 0, grossIncome: 0, premiums: 0, recurring: 0, ret: 0, savingsIn: 0, houseCost: 0 }))
-      s.phase = 'ended'
-      s.newQuests = updateQuests(s)
-      return
+    const t0 = s.turn
+    const nw0 = netWorth(s)
+    const age0 = s.age
+    settleYear(s, rng)
+    let extra = Math.max(1, Math.min(5, s.stride || 1)) - 1
+    let n = 1
+    while (extra-- > 0 && s.phase === 'plan') {
+      if (s.hospitalTurns > 0) s.hospitalTurns -= 1
+      s.phase = 'result'
+      settleYear(s, rng)
+      n += 1
     }
-
-    // 收入:職業波動 + 失能/中斷影響;配偶收入穩定。
-    const vol = s.career.vol
-    const noise = clamp(1 + rng.normal(0, vol), vol > 0.1 ? 0.5 : 0.9, vol > 0.1 ? 1.5 : 1.1)
-    const gross = s.income * noise
-    const lossSum = clamp(s.effects.reduce((a, e) => a + e.ratio, 0), 0, 1)
-    s.effects.forEach((e) => (e.yearsLeft -= 1))
-    s.effects = s.effects.filter((e) => e.yearsLeft > 0)
-    let partnerIncome = 0
-    if (s.partner) {
-      partnerIncome = s.partner.income * clamp(1 + rng.normal(0, 0.03), 0.9, 1.1)
-      s.partner.income = Math.round(s.partner.income * 1.025)
-    }
-    const effIncome = Math.round(gross * (1 - lossSum) + partnerIncome)
-
-    const recurring = s.recurring.reduce((a, r) => a + r.amount, 0)
-    s.recurring.forEach((r) => (r.yearsLeft -= 1))
-    s.recurring = s.recurring.filter((r) => r.yearsLeft > 0)
-
-    const premiums = totalPremium(s.coverage, s.age, premCtx(s))
-    const annuityTier = PRODUCTS.annuity.tiers[s.coverage.annuity || 0]
-    const savingsIn = annuityTier.saving ? annuityTier.premium : 0
-    s.savings = Math.round(s.savings * 1.02 + savingsIn * 0.9)
-
-    // 貸款:先計息,再依最低還款額攤還。
-    let loanService = 0
-    if (s.loan > 0) {
-      s.loan = Math.round(s.loan * 1.07)
-      const pay = Math.min(s.loan, Math.round(s.loan * 0.1))
-      s.loan -= pay
-      loanService = pay
-    }
-
-    // 房貸攤還與房價變動
-    let houseCost = 0
-    if (s.house) {
-      const h = s.house
-      if (h.yearsLeft > 0 && h.balance > 0) {
-        houseCost = Math.min(h.payment, Math.round(h.balance * (1 + h.rate)))
-        const interest = Math.round(h.balance * h.rate)
-        h.balance = Math.max(0, h.balance + interest - houseCost)
-        h.yearsLeft -= 1
-        if (h.balance <= 0 && s.coverage.mortgage) {
-          s.coverage.mortgage = 0
-          s.year.events.push({ title: t('房貸繳清了!房貸壽險也跟著期滿'), kind: 'milestone', cat: null, icon: '🔑' })
-        }
-      }
-      const g = s.year.houseChange ?? clamp(rng.normal(0.03, 0.04), -0.1, 0.12)
-      h.value = Math.round(h.value * (1 + g))
-    }
-
-    // 資產格:租金、房貸、財產險、價值變動與天災(年底被動檢查,不佔用回合)
-    let rentIncome = 0, propPrem = 0, propLoan = 0, dmgCost = 0, dmgPaid = 0, propValueTotal = 0
-    for (const [id, pr] of Object.entries(s.props)) {
-      const p = propById(id)
-      if (pr.mortgage) {
-        const interest = Math.round(pr.mortgage.balance * pr.mortgage.rate)
-        const pay = Math.min(pr.mortgage.payment, pr.mortgage.balance + interest)
-        pr.mortgage.balance = Math.max(0, pr.mortgage.balance + interest - pay)
-        pr.mortgage.yearsLeft -= 1
-        propLoan += pay
-        if (pr.mortgage.balance <= 0 || pr.mortgage.yearsLeft <= 0) pr.mortgage = null
-      }
-      let rent = Math.round(rentOf(p, pr.level) * areaMult(s.props, p) * clamp(1 + rng.normal(0, p.vol), 0.4, 1.15))
-      const r = rng.next()
-      let acc = 0
-      for (const k of ['fire', 'quake', 'flood']) {
-        acc += p.risk[k]
-        if (r < acc) {
-          const ratio = k === 'flood' ? rng.range(0.1, 0.25) : k === 'quake' ? rng.range(0.2, 0.45) : rng.range(0.2, 0.4)
-          const cost = Math.round((pr.value * ratio) / 1000) * 1000
-          dmgCost += cost
-          if (pr.insured) dmgPaid += Math.round(cost * 0.9)
-          rent = Math.round(rent * 0.5)
-          s.year.events.push({ title: t('{name}遭遇{risk},修繕 {n} 萬{note}', { name: p.name, risk: RISK_NAME[k], n: Math.round(cost / 10000), note: pr.insured ? t('(保險賠 9 成)') : t('(沒有保險,全部自付)') }), kind: 'event', cat: 'propdamage', icon: k === 'fire' ? '🔥' : k === 'quake' ? '🌋' : '🌊' })
-          break
-        }
-      }
-      rentIncome += rent
-      if (pr.insured) propPrem += propPremium(pr.value)
-      const g = (s.year.houseChange ?? clamp(rng.normal(0.03, 0.04), -0.1, 0.12)) + rng.normal(0, 0.015)
-      pr.value = Math.max(100000, Math.round(pr.value * (1 + g)))
-      propValueTotal += pr.value
-    }
-    s.year.rent = rentIncome
-    s.year.propPrem = propPrem
-    s.year.propDamage = dmgCost
-    s.year.propPaid = dmgPaid
-    s.year.propLoanPay = propLoan
-
-    // 手牌:保費回饋、旺季租金
-    let premBack = 0
-    if (premiums > 0 && useCard(s, 'premium_off')) {
-      const back = Math.round((premiums * 0.3) / 100) * 100
-      premBack = back
-      s.year.events.push({ title: t('{card}生效:保費回饋 {n} 萬', { card: CARDS.premium_off.name, n: Math.round(back / 10000 * 10) / 10 }), kind: 'chance', cat: 'card', icon: CARDS.premium_off.icon })
-    }
-    if (rentIncome > 0 && useCard(s, 'rent_boost')) {
-      const extra = Math.round((rentIncome * 0.5) / 100) * 100
-      rentIncome += extra
-      s.year.rent = rentIncome
-      s.year.events.push({ title: t('{card}生效:租金多收 {n} 萬', { card: CARDS.rent_boost.name, n: Math.round(extra / 10000 * 10) / 10 }), kind: 'chance', cat: 'card', icon: CARDS.rent_boost.icon })
-    }
-
-    // 退休後:儲蓄年金險分年領回
-    let annuityBack = 0
-    if (s.annuityPay > 0 && s.savings > 0) {
-      annuityBack = Math.min(s.savings, s.annuityPay)
-      s.savings -= annuityBack
-      premBack += annuityBack
-    }
-    s.cash += effIncome + rentIncome + premBack - s.expense - premiums - recurring - houseCost - loanService - propPrem - propLoan - dmgCost + dmgPaid
-    s.year.recurringCost = recurring
-
-    // 各類資產報酬:一場市場行情會同時影響股票、個股、債券。
-    // 歷史行情模式:沒有踩到行情格的年份,也照台股當年的真實漲跌走
-    const m = (s.year.marketReturn ?? histReturn(s) ?? clamp(rng.normal(0.065, 0.15), -0.4, 0.4)) + s.carryBonus
-    const returns = {
-      deposit: 0.015,
-      bond: clamp(0.028 + 0.2 * m + rng.normal(0, 0.015), -0.1, 0.2),
-      stock: m,
-      spec: clamp(1.5 * m - 0.02 + rng.normal(0, 0.22), -0.85, 2.0),
-    }
-    for (const k of ASSET_ORDER) s.hold[k] = Math.round(Math.max(0, s.hold[k] * (1 + returns[k])))
-    settleFlash(s, returns.stock)
-    // 投資型保單:帳戶價值隨市場波動、扣除費用;前兩年扣費特別高。
-    const ilTier = PRODUCTS.invlinked.tiers[s.coverage.invlinked || 0]
-    if (s.ilv > 0 || ilTier.invest) {
-      s.ilv = Math.max(0, Math.round(s.ilv * (1 + m * 0.9 - 0.015)))
-      if (ilTier.invest) {
-        s.ilvYears += 1
-        s.ilv += Math.round(ilTier.premium * (s.ilvYears <= 2 ? 0.45 : 0.75))
-      }
-    }
-    // 分紅保單:保證利率 + 不保證紅利(行情差的年份紅利可能掛零);美元保單另有匯率漲跌
-    const parTier = PRODUCTS.par.tiers[s.coverage.par || 0]
-    if ((s.parv || 0) > 0 || parTier.par) {
-      const cur = parTier.par || s.parCur || 'TWD'
-      const guar = cur === 'USD' ? 0.02 : 0.01
-      const div = clamp(0.012 + 0.15 * m + rng.normal(0, 0.004), 0, 0.035)
-      const fx = cur === 'USD' ? clamp(rng.normal(0, 0.05), -0.12, 0.12) : 0
-      s.parv = Math.round((s.parv || 0) * (1 + guar + div) * (1 + fx))
-      if (parTier.par) { s.parv += Math.round(parTier.premium * 0.9); s.parCur = parTier.par }
-      s.year.par = { div, fx, cur }
-      if (div === 0) s.year.events.push({ title: t('分紅保單:今年行情不好,紅利掛零(只拿到保證利率)'), kind: 'milestone', cat: null, icon: '💰' })
-      if (Math.abs(fx) >= 0.06) s.year.events.push({ title: fx > 0 ? t('美元升值 {n}%:美元保單換算成台幣變多了', { n: Math.round(fx * 100) }) : t('美元貶值 {n}%:美元保單換算成台幣縮水了', { n: Math.round(-fx * 100) }), kind: 'milestone', cat: null, icon: '💱' })
-    }
-    s.carryBonus = s.newBonus
-    s.newBonus = 0
-
-    cover(s)
-
-    // 破產:賣完投資、借到額度上限、地產與自宅都被拍賣,現金還是負的
-    const broke = s.cash < 0
-    const snap = snapshot(s, { effIncome, grossIncome: gross + partnerIncome, premiums, recurring, ret: m, returns, savingsIn, houseCost })
-    s.history.push(snap)
-    s.lastYear = snap
-    s.newQuests = updateQuests(s)
-
-    // 進入下一年
-    s.turn += 1
-    s.age += 1
-    // 退休後收入是年金,只隨物價微調;還在工作就依職業成長
-    s.income = s.retired ? Math.round(s.income * 1.01) : Math.round(s.income * (1 + s.career.growth + rng.normal(0, 0.01)))
-    for (const k of s.kids || []) k.age += 1
-    s.expense = Math.round(s.expense * (1.022 + s.career.growth * 0.5)) // 通膨 + 生活水準隨收入提高
-    s.health = Math.min(100, s.health + 5)
-    if (s.checkupYears > 0) s.checkupYears -= 1
-    s.ap = 2
-    s.pendingOps = []
-    s.year = blankYear()
-    s.claim = null
-    settleDue(s) // 去年缺件的理賠金,補件後今年入帳
-    s.minorQueue = []
-    s.extraRoll = false
-    s.scene = null
-    s.dice = null
-
-    if (broke) {
-      const debt = -s.cash
-      s.loan += debt
-      s.cash = 0
-      s.ended = { reason: 'bankrupt', debt: Math.round(debt), age: s.age - 1 }
-      s.phase = 'ended'
-      snap.netWorth = netWorth(s)
-      s.newQuests = [...(s.newQuests || []), ...updateQuests(s)]
-    } else if (s.turn >= s.years) {
-      s.ended = { reason: 'complete' }
-      s.phase = 'ended'
-      s.newQuests = [...(s.newQuests || []), ...updateQuests(s)]
-    } else {
-      s.phase = 'plan'
-      if (s.turn % 8 === 0) s.pendingStage = true
-    }
+    s.lastStride = n > 1 ? { n, age0, age1: s.age - 1, nw0, nw1: netWorth(s) } : null
+    if (s.phase === 'plan' && Math.floor(s.turn / 8) > Math.floor(t0 / 8)) s.pendingStage = true
   })
+}
+
+function settleYear(s, rng) {
+  if (s.phase !== 'result') return
+
+  if (s.ended && s.ended.reason === 'death') {
+    s.history.push(snapshot(s, { effIncome: 0, grossIncome: 0, premiums: 0, recurring: 0, ret: 0, savingsIn: 0, houseCost: 0 }))
+    s.phase = 'ended'
+    s.newQuests = updateQuests(s)
+    return
+  }
+
+  // 收入:職業波動 + 失能/中斷影響;配偶收入穩定。
+  const vol = s.career.vol
+  const noise = clamp(1 + rng.normal(0, vol), vol > 0.1 ? 0.5 : 0.9, vol > 0.1 ? 1.5 : 1.1)
+  const gross = s.income * noise
+  const lossSum = clamp(s.effects.reduce((a, e) => a + e.ratio, 0), 0, 1)
+  s.effects.forEach((e) => (e.yearsLeft -= 1))
+  s.effects = s.effects.filter((e) => e.yearsLeft > 0)
+  let partnerIncome = 0
+  if (s.partner) {
+    partnerIncome = s.partner.income * clamp(1 + rng.normal(0, 0.03), 0.9, 1.1)
+    s.partner.income = Math.round(s.partner.income * 1.025)
+  }
+  const effIncome = Math.round(gross * (1 - lossSum) + partnerIncome)
+
+  const recurring = s.recurring.reduce((a, r) => a + r.amount, 0)
+  s.recurring.forEach((r) => (r.yearsLeft -= 1))
+  s.recurring = s.recurring.filter((r) => r.yearsLeft > 0)
+
+  const premiums = totalPremium(s.coverage, s.age, premCtx(s))
+  const annuityTier = PRODUCTS.annuity.tiers[s.coverage.annuity || 0]
+  const savingsIn = annuityTier.saving ? annuityTier.premium : 0
+  s.savings = Math.round(s.savings * 1.02 + savingsIn * 0.9)
+
+  // 貸款:先計息,再依最低還款額攤還。
+  let loanService = 0
+  if (s.loan > 0) {
+    s.loan = Math.round(s.loan * 1.07)
+    const pay = Math.min(s.loan, Math.round(s.loan * 0.1))
+    s.loan -= pay
+    loanService = pay
+  }
+
+  // 房貸攤還與房價變動
+  let houseCost = 0
+  if (s.house) {
+    const h = s.house
+    if (h.yearsLeft > 0 && h.balance > 0) {
+      houseCost = Math.min(h.payment, Math.round(h.balance * (1 + h.rate)))
+      const interest = Math.round(h.balance * h.rate)
+      h.balance = Math.max(0, h.balance + interest - houseCost)
+      h.yearsLeft -= 1
+      if (h.balance <= 0 && s.coverage.mortgage) {
+        s.coverage.mortgage = 0
+        s.year.events.push({ title: t('房貸繳清了!房貸壽險也跟著期滿'), kind: 'milestone', cat: null, icon: '🔑' })
+      }
+    }
+    const g = s.year.houseChange ?? clamp(rng.normal(0.03, 0.04), -0.1, 0.12)
+    h.value = Math.round(h.value * (1 + g))
+  }
+
+  // 資產格:租金、房貸、財產險、價值變動與天災(年底被動檢查,不佔用回合)
+  let rentIncome = 0, propPrem = 0, propLoan = 0, dmgCost = 0, dmgPaid = 0, propValueTotal = 0
+  for (const [id, pr] of Object.entries(s.props)) {
+    const p = propById(id)
+    if (pr.mortgage) {
+      const interest = Math.round(pr.mortgage.balance * pr.mortgage.rate)
+      const pay = Math.min(pr.mortgage.payment, pr.mortgage.balance + interest)
+      pr.mortgage.balance = Math.max(0, pr.mortgage.balance + interest - pay)
+      pr.mortgage.yearsLeft -= 1
+      propLoan += pay
+      if (pr.mortgage.balance <= 0 || pr.mortgage.yearsLeft <= 0) pr.mortgage = null
+    }
+    let rent = Math.round(rentOf(p, pr.level) * areaMult(s.props, p) * clamp(1 + rng.normal(0, p.vol), 0.4, 1.15))
+    const r = rng.next()
+    let acc = 0
+    for (const k of ['fire', 'quake', 'flood']) {
+      acc += p.risk[k]
+      if (r < acc) {
+        const ratio = k === 'flood' ? rng.range(0.1, 0.25) : k === 'quake' ? rng.range(0.2, 0.45) : rng.range(0.2, 0.4)
+        const cost = Math.round((pr.value * ratio) / 1000) * 1000
+        dmgCost += cost
+        if (pr.insured) dmgPaid += Math.round(cost * 0.9)
+        rent = Math.round(rent * 0.5)
+        s.year.events.push({ title: t('{name}遭遇{risk},修繕 {n} 萬{note}', { name: p.name, risk: RISK_NAME[k], n: Math.round(cost / 10000), note: pr.insured ? t('(保險賠 9 成)') : t('(沒有保險,全部自付)') }), kind: 'event', cat: 'propdamage', icon: k === 'fire' ? '🔥' : k === 'quake' ? '🌋' : '🌊' })
+        break
+      }
+    }
+    rentIncome += rent
+    if (pr.insured) propPrem += propPremium(pr.value)
+    const g = (s.year.houseChange ?? clamp(rng.normal(0.03, 0.04), -0.1, 0.12)) + rng.normal(0, 0.015)
+    pr.value = Math.max(100000, Math.round(pr.value * (1 + g)))
+    propValueTotal += pr.value
+  }
+  s.year.rent = rentIncome
+  s.year.propPrem = propPrem
+  s.year.propDamage = dmgCost
+  s.year.propPaid = dmgPaid
+  s.year.propLoanPay = propLoan
+
+  // 手牌:保費回饋、旺季租金
+  let premBack = 0
+  if (premiums > 0 && useCard(s, 'premium_off')) {
+    const back = Math.round((premiums * 0.3) / 100) * 100
+    premBack = back
+    s.year.events.push({ title: t('{card}生效:保費回饋 {n} 萬', { card: CARDS.premium_off.name, n: Math.round(back / 10000 * 10) / 10 }), kind: 'chance', cat: 'card', icon: CARDS.premium_off.icon })
+  }
+  if (rentIncome > 0 && useCard(s, 'rent_boost')) {
+    const extra = Math.round((rentIncome * 0.5) / 100) * 100
+    rentIncome += extra
+    s.year.rent = rentIncome
+    s.year.events.push({ title: t('{card}生效:租金多收 {n} 萬', { card: CARDS.rent_boost.name, n: Math.round(extra / 10000 * 10) / 10 }), kind: 'chance', cat: 'card', icon: CARDS.rent_boost.icon })
+  }
+
+  // 退休後:儲蓄年金險分年領回
+  let annuityBack = 0
+  if (s.annuityPay > 0 && s.savings > 0) {
+    annuityBack = Math.min(s.savings, s.annuityPay)
+    s.savings -= annuityBack
+    premBack += annuityBack
+  }
+  s.cash += effIncome + rentIncome + premBack - s.expense - premiums - recurring - houseCost - loanService - propPrem - propLoan - dmgCost + dmgPaid
+  s.year.recurringCost = recurring
+
+  // 各類資產報酬:一場市場行情會同時影響股票、個股、債券。
+  // 歷史行情模式:沒有踩到行情格的年份,也照台股當年的真實漲跌走
+  const m = (s.year.marketReturn ?? histReturn(s) ?? clamp(rng.normal(0.065, 0.15), -0.4, 0.4)) + s.carryBonus
+  const returns = {
+    deposit: 0.015,
+    bond: clamp(0.028 + 0.2 * m + rng.normal(0, 0.015), -0.1, 0.2),
+    stock: m,
+    spec: clamp(1.5 * m - 0.02 + rng.normal(0, 0.22), -0.85, 2.0),
+  }
+  for (const k of ASSET_ORDER) s.hold[k] = Math.round(Math.max(0, s.hold[k] * (1 + returns[k])))
+  settleFlash(s, returns.stock)
+  // 投資型保單:帳戶價值隨市場波動、扣除費用;前兩年扣費特別高。
+  const ilTier = PRODUCTS.invlinked.tiers[s.coverage.invlinked || 0]
+  if (s.ilv > 0 || ilTier.invest) {
+    s.ilv = Math.max(0, Math.round(s.ilv * (1 + m * 0.9 - 0.015)))
+    if (ilTier.invest) {
+      s.ilvYears += 1
+      s.ilv += Math.round(ilTier.premium * (s.ilvYears <= 2 ? 0.45 : 0.75))
+    }
+  }
+  // 分紅保單:保證利率 + 不保證紅利(行情差的年份紅利可能掛零);美元保單另有匯率漲跌
+  const parTier = PRODUCTS.par.tiers[s.coverage.par || 0]
+  if ((s.parv || 0) > 0 || parTier.par) {
+    const cur = parTier.par || s.parCur || 'TWD'
+    const guar = cur === 'USD' ? 0.02 : 0.01
+    const div = clamp(0.012 + 0.15 * m + rng.normal(0, 0.004), 0, 0.035)
+    const fx = cur === 'USD' ? clamp(rng.normal(0, 0.05), -0.12, 0.12) : 0
+    s.parv = Math.round((s.parv || 0) * (1 + guar + div) * (1 + fx))
+    if (parTier.par) { s.parv += Math.round(parTier.premium * 0.9); s.parCur = parTier.par }
+    s.year.par = { div, fx, cur }
+    if (div === 0) s.year.events.push({ title: t('分紅保單:今年行情不好,紅利掛零(只拿到保證利率)'), kind: 'milestone', cat: null, icon: '💰' })
+    if (Math.abs(fx) >= 0.06) s.year.events.push({ title: fx > 0 ? t('美元升值 {n}%:美元保單換算成台幣變多了', { n: Math.round(fx * 100) }) : t('美元貶值 {n}%:美元保單換算成台幣縮水了', { n: Math.round(-fx * 100) }), kind: 'milestone', cat: null, icon: '💱' })
+  }
+  s.carryBonus = s.newBonus
+  s.newBonus = 0
+
+  cover(s)
+
+  // 破產:賣完投資、借到額度上限、地產與自宅都被拍賣,現金還是負的
+  const broke = s.cash < 0
+  const snap = snapshot(s, { effIncome, grossIncome: gross + partnerIncome, premiums, recurring, ret: m, returns, savingsIn, houseCost })
+  s.history.push(snap)
+  s.lastYear = snap
+  s.newQuests = updateQuests(s)
+
+  // 進入下一年
+  s.turn += 1
+  s.age += 1
+  // 退休後收入是年金,只隨物價微調;還在工作就依職業成長
+  s.income = s.retired ? Math.round(s.income * 1.01) : Math.round(s.income * (1 + s.career.growth + rng.normal(0, 0.01)))
+  for (const k of s.kids || []) k.age += 1
+  s.expense = Math.round(s.expense * (1.022 + s.career.growth * 0.5)) // 通膨 + 生活水準隨收入提高
+  s.health = Math.min(100, s.health + 5)
+  if (s.checkupYears > 0) s.checkupYears -= 1
+  s.ap = 2
+  s.pendingOps = []
+  s.year = blankYear()
+  s.claim = null
+  settleDue(s) // 去年缺件的理賠金,補件後今年入帳
+  s.minorQueue = []
+  s.extraRoll = false
+  s.scene = null
+  s.dice = null
+
+  if (broke) {
+    const debt = -s.cash
+    s.loan += debt
+    s.cash = 0
+    s.ended = { reason: 'bankrupt', debt: Math.round(debt), age: s.age - 1 }
+    s.phase = 'ended'
+    snap.netWorth = netWorth(s)
+    s.newQuests = [...(s.newQuests || []), ...updateQuests(s)]
+  } else if (s.turn >= s.years) {
+    s.ended = { reason: 'complete' }
+    s.phase = 'ended'
+    s.newQuests = [...(s.newQuests || []), ...updateQuests(s)]
+  } else {
+    s.phase = 'plan'
+  }
 }
 
 function protRatio(s, rec) {

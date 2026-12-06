@@ -125,7 +125,7 @@ export function dueStages(s) {
   const out = []
   ;(s.kids || []).forEach((k, i) => {
     for (const st of KID_STAGES) {
-      if (k.age === st.age && !(k.done || []).includes(st.id) && (st.id !== 'k_grad' || !k.independent)) out.push(`${st.id}#${i}`)
+      if (k.age >= st.age && k.age < st.age + Math.max(1, s.stride || 1) && !(k.done || []).includes(st.id) && (st.id !== 'k_grad' || !k.independent)) out.push(`${st.id}#${i}`)
     }
   })
   for (const st of SELF_STAGES) {
