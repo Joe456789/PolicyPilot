@@ -65,3 +65,17 @@ test('朗讀:依客戶挑自然的聲音,年輕人音調高、長輩慢一點', 
   assert.match(pickVoice(voices, 'zh-TW', 'm').name, /Yunjhe/)
   assert.equal(pickVoice([{ name: 'X', lang: 'fr-FR' }], 'zh-TW', 'f'), null)
 })
+
+test('每位 AI 客戶對練完都有第 2 步「配置保障」,而且最佳配置在預算內、不含不適合的商品', async () => {
+  const { CLIENT_LIST } = await import('../src/game/roleplay.js')
+  const { CASES, searchPlans } = await import('../src/game/cases.js')
+  for (const c of CLIENT_LIST) {
+    const cs = CASES.find((x) => x.clientId === c.id)
+    assert.ok(cs, `${c.id} 沒有配置案例`)
+    const r = searchPlans(cs)
+    assert.ok(r.best.ev.premium <= cs.budget)
+    assert.ok(r.best.ev.total > 50 && r.best.ev.total < 100)
+    for (const id of cs.avoid || []) assert.equal(r.best.plan[id] || 0, 0)
+    for (const sc of cs.scenarios) assert.ok(sc.basis, `${cs.id}/${sc.id} 缺少損失估算說明`)
+  }
+})

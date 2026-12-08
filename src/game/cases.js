@@ -57,6 +57,32 @@ export const CASES = [
       { id: 'death', title: '不幸身故', basis: '房貸 600 萬 + 家人 10 年生活費(每年 100 萬)− 已有壽險 240 萬', w: 3, shock: { cat: 'death', mortgage: 6000000 }, loss: 6000000 + 1000000 * 10 - 2400000 },
     ],
   },
+  {
+    id: 'wealthy', clientId: 'wealthy', icon: '💼', title: '想規劃傳承的高資產客戶',
+    facts: ['58 歲建設公司退休高層;房產三間、股票約 4,000 萬、美元存款 300 萬美元,幾乎沒有負債', '一兒一女,想公平分配、不要他們吵架', '有糖尿病;太太前年中風,現在請外籍看護', '每月保費預算 12,000 元(美元分紅保單是儲蓄與資產配置工具,另外評估,不在這次的保障配置裡)'],
+    age: 58, income: 0, mortgage: 0, budget: 12000,
+    products: ['medical', 'critical', 'ltc', 'life', 'accident', 'invlinked'],
+    avoid: ['invlinked'],
+    scenarios: [
+      { id: 'estate', title: '身故時的遺產稅與身後現金', basis: '名下資產約 2 億;遺產稅與身後費用估算約 2,000 萬,房產、股票不容易馬上變現,也不好公平分給兩個孩子(教學估算)', w: 3, shock: { cat: 'death' }, loss: 20000000 },
+      { id: 'care', title: '自己也需要長期照顧 3 年', basis: '長期照顧 3 年,每月約 5 萬(看護或機構);太太已經在請看護,兩份照顧費會同時發生', w: 3, shock: { cat: 'ltc' }, loss: 1800000 },
+      { id: 'stroke', title: '中風或心肌梗塞', basis: '自費醫療與復健約 80 萬(已退休,沒有收入損失)', w: 2, shock: { cat: 'critical', medicalCost: 800000 }, loss: 800000 },
+      { id: 'hospital', title: '糖尿病併發症住院', basis: '自費醫療約 40 萬', w: 1, shock: { cat: 'medical', medicalCost: 400000 }, loss: 400000 },
+    ],
+  },
+  {
+    id: 'sme', clientId: 'sme', icon: '🏭', title: '小型工廠老闆',
+    facts: ['45 歲經營 20 人的五金工廠,自己每年領約 200 萬,生意好壞差很多', '工廠向銀行借 1,500 萬,由他個人當連帶保證人', '太太在公司管帳,兩個小孩一個高中、一個國中', '只有勞保,自己沒有任何保單;每月保費預算 8,000 元'],
+    age: 45, income: 2000000, mortgage: 0, budget: 8000,
+    products: ['medical', 'critical', 'disability', 'life', 'accident', 'par', 'invlinked'],
+    avoid: ['par', 'invlinked'],
+    scenarios: [
+      { id: 'death', title: '不幸身故', basis: '個人擔保的工廠貸款 1,500 萬 + 家人 8 年生活費(每年 80 萬,到小孩大學畢業)', w: 4, shock: { cat: 'death' }, loss: 15000000 + 800000 * 8 },
+      { id: 'disabled', title: '失能,3 年無法經營工廠', basis: '醫療費 20 萬 + 3 年收入少 6 成', w: 3, shock: { cat: 'disability', medicalCost: 200000, years: 3 }, loss: 200000 + 2000000 * 0.6 * 3 },
+      { id: 'stroke', title: '中風或癌症,治療 2 年', basis: '醫療費 80 萬 + 治療 2 年期間收入少 5 成', w: 3, shock: { cat: 'critical', medicalCost: 800000, years: 2 }, loss: 800000 + 2000000 * 0.5 * 2 },
+      { id: 'hospital', title: '住院開刀', basis: '自費醫療約 30 萬', w: 1, shock: { cat: 'medical', medicalCost: 300000 }, loss: 300000 },
+    ],
+  },
 ]
 
 export const caseById = (id) => CASES.find((c) => c.id === id) || null
