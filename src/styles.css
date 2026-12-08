@@ -1440,3 +1440,28 @@ body[data-demo="1"] .toast { top: 100px; }
 .cls-done { color: #15803d; font-weight: 700; }
 :root[data-theme="dark"] .cls-done { color: #86efac; }
 .cls-end p { line-height: 1.6; }
+
+/* 手機版修正 */
+/* fieldset 預設 min-width: min-content,會把整頁撐寬(工作坊加入頁在手機上被縮小) */
+.ws-field, fieldset.ws-field { min-width: 0; }
+.ws-teams { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+@media (max-width: 640px) {
+  .ws-row { grid-template-columns: 1fr; }
+  .ws-top { grid-template-columns: 1fr; }
+  .ws-kpis { grid-template-columns: repeat(2, 1fr); }
+  .ws-code b { font-size: 38px; }
+  .ws-qr { justify-self: center; }
+  /* 配置保障與小教室:標題獨立一行,計時器和關閉鍵留在第一行 */
+  .modal.case .rp-who, .modal.cls .rp-who { order: 3; flex: 1 1 100%; }
+  .modal.case .case-timer { margin-left: auto; }
+  .case-table { font-size: 12.5px; }
+  .case-table th, .case-table td { padding: 5px 4px; }
+}
+.ws-field input, .ws-field select { width: 100%; min-width: 0; box-sizing: border-box; }
+.ws-h .btn { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 760px) {
+  /* 對練輸入列:四個按鈕排成 2×2,文字不斷行;送出放最寬 */
+  .rp-form .rp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-direction: initial; }
+  .rp-form .rp-actions .btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+  .modal.cls .rp-head > .btn.ghost { margin-left: auto; }
+}
