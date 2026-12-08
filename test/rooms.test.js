@@ -65,3 +65,26 @@ test('講師宣布結束後,邀請碼失效(QR code 是臨時的)', () => {
   assert.ok(v.expires > Date.now())
   assert.throws(() => joinRoom(code, { name: '小華', team: 1, role: 'player' }), (e) => e.code === 'closed')
 })
+
+test('搗蛋鬼:學員亂送的成績會被限制在合理範圍,組別只能是 A~F', () => {
+  resetRooms()
+  const { code, hostKey } = createRoom({ title: 'T' })
+  const j = joinRoom(code, { name: '小強', team: 99, role: 'admin' })
+  postLearner(code, { id: j.id, token: j.token, learner: {
+    games: 1e9, pre: 5, post: -3, rpBest: 9999, flags: -7, rpParts: { needs: 80 }, preBy: { kyc: 7 },
+    cls: { claim: { correct: 99, total: 3 }, 'x<y>': { correct: 1, total: 1 } },
+  } })
+  const m = readRoom(code, { hostKey }).members[0]
+  assert.equal(m.team, 'A')
+  assert.equal(m.role, 'player')
+  const l = m.learner
+  assert.equal(l.games, 999)
+  assert.equal(l.pre, 1)
+  assert.equal(l.post, 0)
+  assert.equal(l.rpBest, 100)
+  assert.equal(l.flags, 0)
+  assert.equal(l.rpParts.needs, 25)
+  assert.equal(l.preBy.kyc, 1)
+  assert.deepEqual(l.cls, { claim: { correct: 3, total: 3 } })
+  assert.throws(() => postLearner(code, { id: j.id, token: 'nope', learner: {} }), (e) => e.code === 'forbidden')
+})

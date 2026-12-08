@@ -1006,4 +1006,5 @@ export default {
   "最需要加強:「{title}」,下次上課可以多花時間講。": "Needs the most work: \"{title}\" — spend more time on it next session.",
   "配置保障": "Coverage planning",
   "小教室": "Classroom",
+  "會不會被拿去訓練 AI?送給 Gemini 的只有遊戲裡的虛構數字與對練文字,不含真實姓名、身分證或聯絡方式。依 Google 的 Gemini API 條款,免費方案的輸入可能被用來改善服務,付費方案則不會;正式導入時應改用付費方案或企業版雲端服務。": "Is it used to train AI? Only the game's fictional numbers and role-play text are sent to Gemini: no real names, ID numbers or contact details. Under Google's Gemini API terms, free-tier inputs may be used to improve its services and paid-tier inputs are not; a real rollout should use the paid tier or an enterprise cloud service.",
 }

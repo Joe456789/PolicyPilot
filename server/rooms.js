@@ -7,6 +7,7 @@ const MAX_ROOMS = 300
 const MAX_MEMBERS = 60
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // 去掉容易看錯的 0/O、1/I/L
 export const ROLES = ['player', 'advisor']
+export const TEAMS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 const rooms = new Map()
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n)
@@ -73,7 +74,7 @@ export function joinRoom(code, { name, team, role } = {}, now = Date.now()) {
   if (!nm) throw Object.assign(new Error('name'), { code: 'bad_request' })
   const m = {
     id: crypto.randomBytes(6).toString('hex'), token: token(), name: nm,
-    team: str(team, 12) || 'A', role: ROLES.includes(role) ? role : 'player',
+    team: TEAMS.includes(str(team, 2).toUpperCase()) ? str(team, 2).toUpperCase() : 'A', role: ROLES.includes(role) ? role : 'player',
     joined: now, seen: now, snap: null, learner: null, checkpoints: {},
   }
   room.members.set(m.id, m)
@@ -120,15 +121,23 @@ export function postSnap(code, { id, token: tok, snap, client } = {}, now = Date
 }
 
 // 學員的訓練成績摘要(前後測、對練、情境挑戰),給講師後台彙整
-const fin = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v))
+// 學員可以亂送資料(搗蛋鬼測試),所以每個數字都限制在合理範圍,避免灌爆講師後台
+const fin = (v, lo = 0, hi = 100) => (v == null || !Number.isFinite(Number(v)) ? null : Math.max(lo, Math.min(hi, Number(v))))
+const cnt = (v) => Math.max(0, Math.min(999, Math.round(num(v))))
+const byConcept = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).slice(0, 12).map(([k, v]) => [str(k, 16), fin(v, 0, 1)])) : null)
+const LESSON_ID = /^[a-z]{2,16}$/
 const cleanLearner = (l = {}) => ({
-  games: num(l.games), pre: fin(l.pre), post: fin(l.post),
-  preBy: l.preBy && typeof l.preBy === 'object' ? Object.fromEntries(Object.entries(l.preBy).slice(0, 12).map(([k, v]) => [str(k, 16), fin(v)])) : null,
-  postBy: l.postBy && typeof l.postBy === 'object' ? Object.fromEntries(Object.entries(l.postBy).slice(0, 12).map(([k, v]) => [str(k, 16), fin(v)])) : null,
-  rpCount: num(l.rpCount), rpBest: fin(l.rpBest), flags: num(l.flags), caseBest: fin(l.caseBest),
-  rpParts: l.rpParts && typeof l.rpParts === 'object' ? Object.fromEntries(Object.entries(l.rpParts).slice(0, 4).map(([k, v]) => [str(k, 16), fin(v)])) : {},
-  mistakes: l.mistakes && typeof l.mistakes === 'object' ? Object.fromEntries(Object.entries(l.mistakes).slice(0, 20).map(([k, v]) => [str(k, 24), num(v)])) : {},
-  cls: l.cls && typeof l.cls === 'object' ? Object.fromEntries(Object.entries(l.cls).slice(0, 12).map(([k, v]) => [str(k, 16), { correct: Math.max(0, Math.min(10, Math.round(num(v?.correct)))), total: Math.max(1, Math.min(10, Math.round(num(v?.total) || 1))) }])) : {},
+  games: cnt(l.games), pre: fin(l.pre, 0, 1), post: fin(l.post, 0, 1),
+  preBy: byConcept(l.preBy), postBy: byConcept(l.postBy),
+  rpCount: cnt(l.rpCount), rpBest: fin(l.rpBest), flags: cnt(l.flags), caseBest: fin(l.caseBest),
+  rpParts: l.rpParts && typeof l.rpParts === 'object' ? Object.fromEntries(Object.entries(l.rpParts).slice(0, 4).map(([k, v]) => [str(k, 16), fin(v, 0, 25)])) : {},
+  mistakes: l.mistakes && typeof l.mistakes === 'object' ? Object.fromEntries(Object.entries(l.mistakes).slice(0, 20).map(([k, v]) => [str(k, 24), cnt(v)])) : {},
+  cls: l.cls && typeof l.cls === 'object' && !Array.isArray(l.cls)
+    ? Object.fromEntries(Object.entries(l.cls).filter(([k]) => LESSON_ID.test(k)).slice(0, 12).map(([k, v]) => {
+      const total = Math.max(1, Math.min(10, Math.round(num(v?.total) || 1)))
+      return [k, { correct: Math.max(0, Math.min(total, Math.round(num(v?.correct)))), total }]
+    }))
+    : {},
 })
 export function postLearner(code, { id, token: tok, learner } = {}, now = Date.now()) {
   const room = getRoom(code)
