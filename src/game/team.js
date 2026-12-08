@@ -3,6 +3,7 @@
 // 正式導入時,學員紀錄改由學習平台(LMS)彙整,這裡的彙總與圖表可以直接沿用。
 import { Rng } from './rng.js'
 import { CONCEPTS } from './assess.js'
+import { LESSONS } from './classroom.js'
 
 export const MISTAKES = {
   panic: '大跌時恐慌賣出',
@@ -31,6 +32,17 @@ export const PARTS = [
   { id: 'suitability', label: '建議適合度' },
 ]
 
+// 保險小教室:每一課取最好的一次(第一次就答對的題數)
+function bestLessons(rows = []) {
+  const out = {}
+  for (const r of rows) {
+    if (!r || !LESSONS.some((l) => l.id === r.lesson)) continue
+    const prev = out[r.lesson]
+    if (!prev || r.correct / r.total > prev.correct / prev.total) out[r.lesson] = { correct: r.correct, total: r.total }
+  }
+  return out
+}
+
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n }
 
@@ -51,6 +63,7 @@ export function learnerFromLocal(train, records, name) {
     rpCount: rp.length, rpBest: rp.length ? Math.max(...rp.map((r) => r.total)) : null, rpParts: parts,
     flags: rp.reduce((a, r) => a + (r.flags || []).length, 0),
     caseBest: train.cases.length ? Math.max(...train.cases.map((c) => c.total)) : null,
+    cls: bestLessons(train.classroom),
     mistakes,
   }
 }
@@ -62,6 +75,8 @@ export const DEMO_BRANCHES = ['A 分行', 'B 分行', 'C 分行']
 
 export function demoTeam(seed = 2026) {
   const rng = new Rng(seed, 0)
+  const rc = new Rng(seed, 7) // 小教室用另一條亂數,不影響其他示範數字
+  const HARD = { roles: 0.8, process: 0.7, disclose: 0.5, underwrite: 0.6, claim: 0.65, lapse: 0.7 }
   const clamp01 = (x) => Math.max(0.03, Math.min(0.97, x))
   const out = []
   DEMO_BRANCHES.forEach((branch, b) => {
@@ -98,6 +113,7 @@ export function demoTeam(seed = 2026) {
         preBy, postBy: tookPost ? postBy : null,
         rpCount, rpBest: rpCount ? Math.min(100, Math.round(Object.values(rpParts).reduce((a, x) => a + x, 0) + rng.int(0, 6))) : null, rpParts,
         flags, caseBest: rng.next() < 0.7 ? rng.int(48, 95) : null, mistakes,
+        cls: Object.fromEntries(LESSONS.filter(() => rc.next() < 0.6).map((l) => { const total = l.steps.length; let correct = 0; for (let k = 0; k < total; k++) if (rc.next() < (HARD[l.id] ?? 0.7) + skill) correct++; return [l.id, { correct, total }] })),
       })
     }
   })
@@ -124,6 +140,11 @@ export function summarize(learners) {
     rpAvg: mean(learners.map((l) => l.rpBest).filter((x) => x != null)),
     rpUsers: learners.filter((l) => l.rpCount > 0).length,
     flags: learners.reduce((a, l) => a + (l.flags || 0), 0),
+    clsUsers: learners.filter((l) => l.cls && Object.keys(l.cls).length).length,
+    lessons: LESSONS.map((ls) => {
+      const rows = learners.map((l) => l.cls?.[ls.id]).filter(Boolean)
+      return { id: ls.id, title: ls.title, done: rows.length, firstTry: mean(rows.map((r) => r.correct / r.total)) }
+    }),
     concepts, parts,
     mistakes: Object.entries(mistakes).filter(([k]) => MISTAKES[k]).map(([id, count]) => ({ id, label: MISTAKES[id], count })).sort((a, b) => b.count - a.count),
   }

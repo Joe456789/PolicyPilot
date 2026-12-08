@@ -2,11 +2,13 @@ import { useMemo, useRef, useState } from 'react'
 import { loadTraining, setLearner } from '../training.js'
 import { loadRecords } from '../game/records.js'
 import { learnerFromLocal, demoTeam, summarize, toCsv, DEMO_BRANCHES } from '../game/team.js'
+import { LESSONS } from '../game/classroom.js'
 import { t } from '../i18n.js'
 
 // 培訓主管後台:學員的完成度、前後測進步、對練能力、常見錯誤與合規警示。
 // 「本機紀錄」是這台瀏覽器的真實資料;「示範團隊」是模擬資料,只用來展示正式導入後的樣子。
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`)
+const clsCount = (l) => (l.cls ? Object.keys(l.cls).length : 0)
 const nameOf = (l) => (l.name ? t(l.name) : t('學員 {n}', { n: l.num }))
 
 export default function ManagerDashboard({ onClose, roomLearners = null }) {
@@ -20,11 +22,11 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
     return branch === 'all' ? team : team.filter((l) => l.branch === branch)
   }, [source, branch, name])
   const sum = useMemo(() => summarize(learners), [learners])
-  const empty = source === 'room' ? !learners.length : source === 'local' && !learners[0].games && learners[0].pre == null && !learners[0].rpCount && learners[0].caseBest == null
+  const empty = source === 'room' ? !learners.length : source === 'local' && !learners[0].games && learners[0].pre == null && !learners[0].rpCount && learners[0].caseBest == null && !clsCount(learners[0])
 
   function exportCsv() {
-    const header = [t('學員'), t('分行'), t('完成局數'), t('前測答對率'), t('後測答對率'), t('對練次數'), t('對練最佳分'), t('合規警示'), t('情境挑戰最佳分')]
-    const rows = learners.map((l) => [nameOf(l), t(l.branch), l.games, pct(l.pre), pct(l.post), l.rpCount, l.rpBest ?? '', l.flags, l.caseBest ?? ''])
+    const header = [t('學員'), t('分行'), t('完成局數'), t('前測答對率'), t('後測答對率'), t('對練次數'), t('對練最佳分'), t('合規警示'), t('配置保障最佳分'), t('保險小教室完成課數')]
+    const rows = learners.map((l) => [nameOf(l), t(l.branch), l.games, pct(l.pre), pct(l.post), l.rpCount, l.rpBest ?? '', l.flags, l.caseBest ?? '', `${clsCount(l)}/${LESSONS.length}`])
     const blob = new Blob([toCsv(header, rows)], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -77,6 +79,7 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
                 delta={sum.paired ? t('{d} 個百分點', { d: `${sum.postAvg >= sum.preAvg ? '+' : ''}${Math.round((sum.postAvg - sum.preAvg) * 100)}` }) : t('需要前測與後測')} good={sum.postAvg >= sum.preAvg} />
               <Kpi label={t('對練平均最佳分')} value={sum.rpAvg != null ? Math.round(sum.rpAvg) : '—'} delta={t('{n} 人練過', { n: sum.rpUsers })} />
               <Kpi label={t('合規警示')} value={sum.flags} delta={t('對練中的誤導或施壓話術')} warn={sum.flags > 0} />
+              <Kpi label={t('保險小教室')} value={t('{n} 人', { n: sum.clsUsers })} delta={t('上過至少一課')} />
             </div>
             <div className="mgr-grid">
               <section className="mgr-card wide">
@@ -89,6 +92,11 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
                 <Bars rows={sum.parts.map((p) => ({ id: p.id, label: t(p.label), value: p.avg, max: 25, text: p.avg == null ? '—' : p.avg.toFixed(1) }))} empty={t('還沒有對練紀錄')} />
               </section>
               <section className="mgr-card">
+                <h3>{t('保險小教室:各課第一次就答對的比例')}</h3>
+                <Bars rows={sum.lessons.map((l) => ({ id: l.id, label: l.done ? t('{title}({n} 人)', { title: t(l.title), n: l.done }) : t(l.title), value: l.firstTry, max: 1, text: l.done ? pct(l.firstTry) : '—' }))} empty={t('還沒有人上過保險小教室')} />
+                {(() => { const w = sum.lessons.filter((l) => l.done).sort((a, b) => a.firstTry - b.firstTry)[0]; return w && w.firstTry < 0.7 ? <p className="muted small">💡 {t('最需要加強:「{title}」,下次上課可以多花時間講。', { title: t(w.title) })}</p> : null })()}
+              </section>
+              <section className="mgr-card">
                 <h3>{t('常見錯誤 Top 5(次數)')}</h3>
                 <Bars rows={sum.mistakes.slice(0, 5).map((m) => ({ id: m.id, label: t(m.label), value: m.count, max: Math.max(...sum.mistakes.map((x) => x.count), 1), text: String(m.count) }))} empty={t('還沒有錯誤紀錄')} />
               </section>
@@ -97,13 +105,13 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
               <h3>{t('學員明細')}</h3>
               <div className="table-wrap">
                 <table className="mgr-table">
-                  <thead><tr><th>{t('學員')}</th><th>{t('分行')}</th><th>{t('完成局數')}</th><th>{t('前測')}</th><th>{t('後測')}</th><th>{t('對練最佳分')}</th><th>{t('合規警示')}</th><th>{t('情境挑戰')}</th></tr></thead>
+                  <thead><tr><th>{t('學員')}</th><th>{t('分行')}</th><th>{t('完成局數')}</th><th>{t('前測')}</th><th>{t('後測')}</th><th>{t('對練最佳分')}</th><th>{t('合規警示')}</th><th>{t('配置保障')}</th><th>{t('小教室')}</th></tr></thead>
                   <tbody>
                     {learners.map((l) => (
                       <tr key={l.id}>
                         <td>{nameOf(l)}</td><td>{t(l.branch)}</td><td className="num">{l.games}</td>
                         <td className="num">{pct(l.pre)}</td><td className="num">{pct(l.post)}</td>
-                        <td className="num">{l.rpBest ?? '—'}</td><td className={`num ${l.flags ? 'neg' : ''}`}>{l.flags}</td><td className="num">{l.caseBest ?? '—'}</td>
+                        <td className="num">{l.rpBest ?? '—'}</td><td className={`num ${l.flags ? 'neg' : ''}`}>{l.flags}</td><td className="num">{l.caseBest ?? '—'}</td><td className="num">{clsCount(l)}/{LESSONS.length}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -119,7 +127,7 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
 
 function hasLocal() {
   const tr = loadTraining()
-  return (loadRecords().games || []).length > 0 || tr.tests.length > 0 || tr.roleplay.length > 0 || tr.cases.length > 0
+  return (loadRecords().games || []).length > 0 || tr.tests.length > 0 || tr.roleplay.length > 0 || tr.cases.length > 0 || tr.classroom.length > 0
 }
 
 function Kpi({ label, value, delta, good, warn }) {

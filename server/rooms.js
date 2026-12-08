@@ -128,6 +128,7 @@ const cleanLearner = (l = {}) => ({
   rpCount: num(l.rpCount), rpBest: fin(l.rpBest), flags: num(l.flags), caseBest: fin(l.caseBest),
   rpParts: l.rpParts && typeof l.rpParts === 'object' ? Object.fromEntries(Object.entries(l.rpParts).slice(0, 4).map(([k, v]) => [str(k, 16), fin(v)])) : {},
   mistakes: l.mistakes && typeof l.mistakes === 'object' ? Object.fromEntries(Object.entries(l.mistakes).slice(0, 20).map(([k, v]) => [str(k, 24), num(v)])) : {},
+  cls: l.cls && typeof l.cls === 'object' ? Object.fromEntries(Object.entries(l.cls).slice(0, 12).map(([k, v]) => [str(k, 16), { correct: Math.max(0, Math.min(10, Math.round(num(v?.correct)))), total: Math.max(1, Math.min(10, Math.round(num(v?.total) || 1))) }])) : {},
 })
 export function postLearner(code, { id, token: tok, learner } = {}, now = Date.now()) {
   const room = getRoom(code)

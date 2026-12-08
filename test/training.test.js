@@ -168,3 +168,24 @@ test('對練 API:模擬模式回傳規則決定的那一句;缺資料回 400', a
     srv.kill()
   }
 })
+
+test('主管後台:保險小教室取每課最好的一次,彙總各課完成人數與第一次答對率,工作坊同步也保留', async () => {
+  const { createRoom, joinRoom, postLearner, readRoom, resetRooms } = await import('../server/rooms.js')
+  const train = { tests: [], roleplay: [], cases: [], classroom: [
+    { lesson: 'claim', correct: 1, total: 3 }, { lesson: 'claim', correct: 3, total: 3 }, { lesson: 'roles', correct: 2, total: 3 }, { lesson: 'nope', correct: 9, total: 9 },
+  ] }
+  const me = learnerFromLocal(train, { games: [] }, '小美')
+  assert.deepEqual(me.cls, { claim: { correct: 3, total: 3 }, roles: { correct: 2, total: 3 } })
+  const s = summarize([me])
+  assert.equal(s.clsUsers, 1)
+  assert.equal(s.lessons.find((l) => l.id === 'claim').firstTry, 1)
+  assert.equal(s.lessons.find((l) => l.id === 'lapse').done, 0)
+  const demo = summarize(demoTeam())
+  assert.ok(demo.clsUsers > 10 && demo.lessons.every((l) => l.done > 0))
+  resetRooms()
+  const { code, hostKey } = createRoom({ title: 'T' })
+  const j = joinRoom(code, { name: '小美', team: 1, role: 'player' })
+  postLearner(code, { id: j.id, token: j.token, learner: me })
+  const v = readRoom(code, { hostKey })
+  assert.deepEqual(v.members[0].learner.cls.claim, { correct: 3, total: 3 })
+})
