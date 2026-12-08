@@ -38,6 +38,7 @@ export default function ClaimPanel({ claim, onFile }) {
         })}
       </ul>
       {!filed && <button className="btn primary wide" onClick={() => onFile(picks)} disabled={!picks.length}>{t('送出申請')}</button>}
+      {filed && <button type="button" className="btn ghost small" onClick={() => window.dispatchEvent(new CustomEvent('pp-classroom', { detail: { lesson: 'claim' } }))}>📘 {t('保險小教室:真實的理賠要怎麼申請?')}</button>}
     </section>
   )
 }

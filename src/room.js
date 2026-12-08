@@ -86,7 +86,7 @@ export async function syncLearner() {
   const since = id.joined || 0
   const tr = loadTraining()
   const recent = (xs) => xs.filter((x) => (x.at || 0) >= since)
-  const train = { ...tr, roleplay: recent(tr.roleplay), tests: recent(tr.tests), cases: recent(tr.cases) }
+  const train = { ...tr, roleplay: recent(tr.roleplay), tests: recent(tr.tests), cases: recent(tr.cases), classroom: recent(tr.classroom || []) }
   const rec = loadRecords()
   const games = (rec.games || []).filter((g) => (g.t || 0) >= since)
   const l = learnerFromLocal(train, { ...rec, games }, id.name)

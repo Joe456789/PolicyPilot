@@ -1420,3 +1420,23 @@ body[data-demo="1"] .toast { top: 100px; }
 .ws-qr-code b { font-size: 34px; letter-spacing: 6px; }
 .assess-basis { display: block; margin-top: 4px; color: var(--muted, #64748b); font-size: 12px; line-height: 1.5; }
 .ws-qr-warn { color: #b45309 !important; max-width: 160px; text-align: center; }
+
+/* 保險小教室 */
+.modal.cls { max-width: 720px; }
+.cls-intro { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; line-height: 1.6; }
+.cls-step { margin: 10px 0; }
+.cls-order { margin: 6px 0; padding-left: 0; list-style: none; display: grid; gap: 6px; min-height: 8px; }
+.cls-pool { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.cls-chip { border: 1.5px dashed var(--line); background: var(--surface); color: inherit; border-radius: 10px; padding: 8px 12px; cursor: pointer; text-align: left; font: inherit; }
+.cls-chip.on { border-style: solid; border-color: #16a34a; background: #f0fdf4; width: 100%; }
+:root[data-theme="dark"] .cls-chip.on { background: #14532d; border-color: #22c55e; }
+.cls-why { border-radius: 10px; padding: 8px 12px; line-height: 1.6; }
+.cls-why.good { background: #f0fdf4; color: #166534; }
+.cls-why.bad { background: #fef2f2; color: #991b1b; }
+:root[data-theme="dark"] .cls-why.good { background: #14532d; color: #bbf7d0; }
+:root[data-theme="dark"] .cls-why.bad { background: #7f1d1d; color: #fecaca; }
+.assess-opt.no { border-color: #dc2626; }
+.cls-score { font-size: 22px; font-weight: 800; }
+.cls-done { color: #15803d; font-weight: 700; }
+:root[data-theme="dark"] .cls-done { color: #86efac; }
+.cls-end p { line-height: 1.6; }

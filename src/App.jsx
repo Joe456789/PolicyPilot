@@ -1052,6 +1052,11 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
               <button className="btn primary huge" onClick={onStart}>{t('開始新的人生')}</button>
               <button className="btn" onClick={onDemo}>🎬 {t('展示模式')}</button>
             </div>
+            <div className="train-row" role="group" aria-label={t('保險小教室')}>
+              <b>{t('想直接學保險?')}</b>
+              <button className="btn small" onClick={train('pp-classroom')}>📘 {t('保險小教室')}</button>
+              <small className="muted">{t('投保流程、告知義務、核保、理賠,一課 2 分鐘')}</small>
+            </div>
           </section>
           <section className="mode-card work">
             <h2>🏫 {t('工作坊版')}</h2>
@@ -1064,6 +1069,7 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
               <b>{t('訓練中心')}</b>
               <button className="btn small" onClick={train('pp-roleplay')}>🎭 {t('AI 客戶對練')}</button>
               <button className="btn small" onClick={train('pp-test', { phase: 'pre' })}>📝 {t('觀念前測')}</button>
+              <button className="btn small" onClick={train('pp-classroom')}>📘 {t('保險小教室')}</button>
               <button className="btn small" onClick={train('pp-manager')}>📊 {t('主管後台')}</button>
             </div>
           </section>

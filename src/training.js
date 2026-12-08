@@ -1,8 +1,8 @@
 // 訓練紀錄:AI 客戶對練、前後測驗、情境挑戰。存在瀏覽器(沒有帳號,換裝置不會同步)。
 // 主管後台會讀這裡的資料;正式導入時改成送到公司的學習平台(LMS)即可。
 const KEY = 'policypilot.training.v1'
-const KINDS = ['roleplay', 'tests', 'cases']
-const empty = () => ({ learner: '', roleplay: [], tests: [], cases: [] })
+const KINDS = ['roleplay', 'tests', 'cases', 'classroom']
+const empty = () => ({ learner: '', roleplay: [], tests: [], cases: [], classroom: [] })
 
 export function loadTraining() {
   try {

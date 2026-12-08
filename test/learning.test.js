@@ -79,3 +79,24 @@ test('每位 AI 客戶對練完都有第 2 步「配置保障」,而且最佳配
     for (const sc of cs.scenarios) assert.ok(sc.basis, `${cs.id}/${sc.id} 缺少損失估算說明`)
   }
 })
+
+test('保險小教室:每一課都有依據、題目答案合法,排序題打亂後不會剛好是正確順序', async () => {
+  const { LESSONS, checkOrder, shuffled, lessonScore } = await import('../src/game/classroom.js')
+  assert.ok(LESSONS.length >= 6)
+  for (const l of LESSONS) {
+    assert.ok(l.source && l.tip && l.intro, l.id)
+    l.steps.forEach((st, i) => {
+      assert.ok(st.why, `${l.id}#${i}`)
+      if (st.type === 'choice') assert.ok(st.answer >= 0 && st.answer < st.options.length)
+      if (st.type === 'order') {
+        const sh = shuffled(st.items, l.id.length * 31 + i)
+        assert.notDeepEqual(sh, st.items)
+        assert.deepEqual([...sh].sort(), [...st.items].sort())
+        assert.ok(checkOrder(st, st.items))
+        assert.ok(!checkOrder(st, sh))
+      }
+    })
+  }
+  const l = LESSONS[0]
+  assert.deepEqual(lessonScore(l, { 0: true, 1: false, 2: true }), { correct: 2, total: 3 })
+})

@@ -2,6 +2,7 @@ import { FACTS } from '../game/facts.js'
 import { REGS } from '../game/regs.js'
 import { CONCEPTS, TEST_ABOUT } from '../game/assess.js'
 import { FIRST_YEAR, LAST_YEAR } from '../game/history.js'
+import { LESSONS } from '../game/classroom.js'
 import { t } from '../i18n.js'
 
 // 資料來源與計算方式:講師與評審最常問「這些數字從哪裡來?分數怎麼算?」,集中在一頁回答
@@ -66,6 +67,11 @@ export default function SourcesModal({ onClose }) {
           <summary>📝 {t('觀念前測、後測的出題依據')}</summary>
           <p>{t(TEST_ABOUT)}</p>
           <ul>{CONCEPTS.map((c) => <li key={c.id}><b>{t(c.name)}</b>:{t(c.basis)}</li>)}</ul>
+        </details>
+
+        <details className="case-why">
+          <summary>📘 {t('保險小教室的依據')}</summary>
+          <ul>{LESSONS.map((l) => <li key={l.id}><b>{t(l.title)}</b>:{t(l.source)}</li>)}</ul>
         </details>
 
         <details className="case-why">
