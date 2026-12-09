@@ -1,6 +1,7 @@
 import { voiceProfile, pickVoice } from './voice.js'
 import { useEffect, useRef, useState } from 'react'
 import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS } from '../game/roleplay.js'
+import { POC_SCENARIOS } from '../game/clients.js'
 import { addTraining, loadTraining } from '../training.js'
 import { recommendNext } from '../game/adaptive.js'
 import { CASES } from '../game/cases.js'
@@ -52,12 +53,13 @@ function ClientPicker({ game, onPick, onClose }) {
                   <span className="rp-tag">{t(c.title)}</span>
                   <small>{t(c.brief)}</small>
                   <small className="muted">{t('風險屬性:{risk}', { risk: t(c.risk) })}</small>
+                  {c.poc?.length > 0 && <small className="rp-poc">📎 {t('對應法巴情境:')}{c.poc.map((k) => `${k} ${t(POC_SCENARIOS[k])}`).join('、')}</small>}
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <p className="muted small">{t('評分由規則計算:需求探詢、說明清楚、合規與公平待客、建議適合度各 25 分。客戶與情境皆為虛構的教學案例。')}</p>
+        <p className="muted small">{t('評分依法巴 POC 評分表簡化成 6 項,由規則計算:需求探詢 20、同理與溝通 15、異議處理 15、說明與根據 15、建議與下一步 15、合規紅線 20(一票否決)。客戶與情境皆為虛構的教學案例。')}</p>
       </div>
     </div>
   )
@@ -160,7 +162,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
     if (!aiOn) return
     const out = await ai.roleplayReview({
       client: payload(client), history: session.msgs,
-      score: { total: score.total, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
+      score: { total: score.total, gated: score.gated, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
     })
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
@@ -247,10 +249,11 @@ function Result({ score, feedback, aiTag, loading }) {
   return (
     <section className="rp-result" aria-live="polite">
       <div className="rp-total"><b>{score.total}</b><span>/100 · {score.grade}</span></div>
+      {score.gated && <p className="rp-gate">⛔ {t('合規未通過:這次出現紅線話術,總分直接 0 分(和法巴的評分表一樣,合規一票否決)。不算合規的話,其他 5 項共 {n}/80 分。', { n: score.skill })}</p>}
       <ul className="rp-parts">
         {score.parts.map((p) => (
           <li key={p.id}>
-            <div className="rp-part-h"><span>{p.label}</span><b>{p.score}/{p.max}</b></div>
+            <div className="rp-part-h"><span>{p.label}</span><b>{p.id === 'compliance' ? (score.gated ? '✗ ' + t('未通過') : '✓ ' + t('通過')) : `${p.score}/${p.max}`}</b></div>
             <i className="rp-bar"><em style={{ width: `${(p.score / p.max) * 100}%` }} /></i>
             {p.notes.map((n, i) => <small key={i}>{n}</small>)}
           </li>

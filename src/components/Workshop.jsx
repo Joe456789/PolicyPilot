@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { roomApi, useRoom, loadRoomId, saveRoomId, pushRoomData, ROOM_ERRORS, ROLE_LABEL } from '../room.js'
-import { toCsv } from '../game/team.js'
+import { toCsv, PARTS } from '../game/team.js'
 import { wan } from '../game/format.js'
 import { t } from '../i18n.js'
 import { sfx } from '../sfx.js'
@@ -241,7 +241,7 @@ function cpStats(room, m) {
   if (!mine.length) return {}
   const own = m.learner || {}
   const parts = {}
-  for (const k of ['discovery', 'clarity', 'compliance', 'suitability']) {
+  for (const k of PARTS.map((p) => p.id)) {
     const xs = mine.map((c) => c.parts?.[k]).filter((x) => Number.isFinite(x))
     parts[k] = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : own.rpParts?.[k] ?? null
   }

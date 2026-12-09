@@ -130,7 +130,7 @@ const cleanLearner = (l = {}) => ({
   games: cnt(l.games), pre: fin(l.pre, 0, 1), post: fin(l.post, 0, 1),
   preBy: byConcept(l.preBy), postBy: byConcept(l.postBy),
   rpCount: cnt(l.rpCount), rpBest: fin(l.rpBest), flags: cnt(l.flags), caseBest: fin(l.caseBest),
-  rpParts: l.rpParts && typeof l.rpParts === 'object' ? Object.fromEntries(Object.entries(l.rpParts).slice(0, 4).map(([k, v]) => [str(k, 16), fin(v, 0, 25)])) : {},
+  rpParts: l.rpParts && typeof l.rpParts === 'object' ? Object.fromEntries(Object.entries(l.rpParts).slice(0, 6).map(([k, v]) => [str(k, 16), fin(v, 0, 25)])) : {},
   mistakes: l.mistakes && typeof l.mistakes === 'object' ? Object.fromEntries(Object.entries(l.mistakes).slice(0, 20).map(([k, v]) => [str(k, 24), cnt(v)])) : {},
   cls: l.cls && typeof l.cls === 'object' && !Array.isArray(l.cls)
     ? Object.fromEntries(Object.entries(l.cls).filter(([k]) => LESSON_ID.test(k)).slice(0, 12).map(([k, v]) => {

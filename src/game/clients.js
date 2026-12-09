@@ -2,10 +2,11 @@
 // facts:客戶不會主動說,要理專「問到」才會透露(需求探詢);keys 是判斷有沒有問到的關鍵字(中英都收)。
 // needs:這位客戶真正需要的保障(任一項就算照顧到);avoid:推給他不適合的商品。
 // concerns:就算理專已經解釋過,客戶還是會提出的擔心(其他疑慮只要理專講清楚了,客戶就不會再問)。
+// poc:對應法巴人壽 POC 規格裡的哪個情境(7 個情境簡化成這 6 位客戶,見 docs/ROLEPLAY_DESIGN.md)。
 // 客戶名字與情境是虛構的教學案例。
 export const CLIENTS = [
   {
-    id: 'newhome', level: 1, gender: 'm', icon: '🏠', name: '林先生', age: 32, risk: '穩健型',
+    id: 'newhome', poc: ['CPI-01'], level: 1, gender: 'm', icon: '🏠', name: '林先生', age: 32, risk: '穩健型',
     title: '剛辦房貸的新手爸爸',
     brief: '32 歲工程師,剛在銀行辦了 800 萬房貸,太太懷孕中。',
     goal: '來分行辦房貸對保,順便了解一下保險。',
@@ -29,14 +30,14 @@ export const CLIENTS = [
     concerns: ['mortgage', 'life'],
     objections: {
       mortgage: '銀行是不是規定一定要買房貸壽險,才能核貸?',
-      life: '我才 32 歲,壽險會不會太早?',
+      life: '我已經要繳房貸了,不想每個月再多一筆支出。',
       disability: '失能險是什麼?跟意外險不一樣嗎?',
       medical: '公司團保不是就有醫療了嗎?',
       invlinked: '這個聽起來比較像投資?我現在比較擔心的是房貸。',
     },
   },
   {
-    id: 'retiree', level: 2, gender: 'f', icon: '👵', name: '陳阿姨', age: 63, risk: '保守型',
+    id: 'retiree', poc: ['UL-03', 'PAR-01'], level: 2, gender: 'f', icon: '👵', name: '陳阿姨', age: 63, risk: '保守型',
     title: '定存到期的退休族',
     brief: '63 歲退休會計,定存 600 萬下個月到期。',
     goal: '想讓到期的定存「每個月多一點收入」。',
@@ -68,7 +69,7 @@ export const CLIENTS = [
     },
   },
   {
-    id: 'young', level: 1, gender: 'f', icon: '🛵', name: '王小姐', age: 26, risk: '積極型',
+    id: 'young', poc: ['UL-02'], level: 1, gender: 'f', icon: '🛵', name: '王小姐', age: 26, risk: '積極型',
     title: '想開始投資的小資族',
     brief: '26 歲行銷專員,剛開戶想定期定額買 ETF。',
     goal: '想問投資,覺得自己年輕不需要保險。',
@@ -96,11 +97,11 @@ export const CLIENTS = [
       disability: '失能聽起來好遙遠喔。',
       emergency: '存現金會不會太保守?我想多買一點 ETF。',
       annuity: '儲蓄險要綁好幾年,我可能要出國念書耶。',
-      invlinked: '投資型保單跟我自己買 ETF 差在哪?',
+      invlinked: '投資型保單手續費這麼高,我自己買 ETF 不就好了?',
     },
   },
   {
-    id: 'family', level: 2, gender: 'm', icon: '👨‍👩‍👧‍👦', name: '張先生', age: 41, risk: '穩健型',
+    id: 'family', poc: ['PAR-02'], level: 2, gender: 'm', icon: '👨‍👩‍👧‍👦', name: '張先生', age: 41, risk: '穩健型',
     title: '雙薪家庭的業務主管',
     brief: '41 歲業務主管,雙薪、兩個小孩,五年前買過一張投資型保單。',
     goal: '同事中風後,想檢查自己的保障夠不夠。',
@@ -132,7 +133,7 @@ export const CLIENTS = [
   },
   // 工作坊回饋:增加高資產與中小企業主的情境
   {
-    id: 'wealthy', level: 3, gender: 'm', icon: '💼', name: '吳董', age: 58, risk: '穩健型',
+    id: 'wealthy', poc: ['UL-01', 'PAR-03'], level: 3, gender: 'm', icon: '💼', name: '吳董', age: 58, risk: '穩健型',
     title: '想規劃傳承的高資產客戶',
     brief: '58 歲建設公司退休高層,名下有房產、股票與美元存款。',
     goal: '聽朋友說「用美元分紅保單做傳承」,想了解適不適合。',
@@ -156,7 +157,7 @@ export const CLIENTS = [
     concerns: ['par'],
     objections: {
       par: '分紅保單的配息是不是保證的?美元跌了怎麼辦?',
-      life: '我都快 60 歲了,現在買壽險不是很貴?',
+      life: '我現在現金流很好,為什麼還需要壽險?而且我都快 60 歲了,不是很貴?',
       ltc: '我請得起看護,還需要長照險嗎?',
       invlinked: '投資型保單的配息不是比較高嗎?',
     },
@@ -193,5 +194,12 @@ export const CLIENTS = [
     },
   },
 ]
+
+// 法巴 POC 規格的 7 個情境(只留主題,不用真實商品名稱與費率)
+export const POC_SCENARIOS = {
+  'UL-01': '高資產客戶的家族傳承', 'UL-02': '在 ETF 與投資型保單之間猶豫的投資人', 'UL-03': '高齡客戶的低風險規劃',
+  'PAR-01': '臨櫃定存客戶被推薦分紅保單', 'PAR-02': '為未成年子女規劃(教育基金)', 'PAR-03': '定存到期轉美元分紅保單',
+  'CPI-01': '新婚夫婦買房後的房貸壽險',
+}
 
 export const clientById = (id) => CLIENTS.find((c) => c.id === id) || null

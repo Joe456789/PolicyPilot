@@ -88,8 +88,9 @@ export default function ManagerDashboard({ onClose, roomLearners = null }) {
                 <Dumbbell rows={sum.concepts} />
               </section>
               <section className="mgr-card">
-                <h3>{t('對練四項能力(平均,滿分 25)')}</h3>
-                <Bars rows={sum.parts.map((p) => ({ id: p.id, label: t(p.label), value: p.avg, max: 25, text: p.avg == null ? '—' : p.avg.toFixed(1) }))} empty={t('還沒有對練紀錄')} />
+                <h3>{t('對練各項能力(平均)')}</h3>
+                <Bars rows={sum.parts.map((p) => ({ id: p.id, label: t(p.label), value: p.avg, max: p.max, text: p.avg == null ? '—' : `${p.avg.toFixed(1)}/${p.max}` }))} empty={t('還沒有對練紀錄')} />
+                <p className="muted small">{t('依法巴 POC 評分表簡化的 6 項;合規紅線是一票否決,平均分反映「沒有違規的場次比例」。')}</p>
               </section>
               <section className="mgr-card">
                 <h3>{t('保險小教室:各課第一次就答對的比例')}</h3>

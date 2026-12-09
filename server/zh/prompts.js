@@ -124,7 +124,7 @@ export function roleplayReviewPrompt({ client, history, score }) {
 客戶:${client.name}(${client.title},風險屬性 ${client.risk});真正的需要:${client.needs.join('、')}
 對話:
 ${chat(history)}
-評分:總分 ${score.total}/100;${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join('、')}
+評分(依法巴 POC 評分表簡化的 6 項):總分 ${score.total}/100${score.gated ? '(出現合規紅線,一票否決,總分 0)' : ''};${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join('、')}
 規則註記:${score.notes.join(';') || '無'}
 系統檢索到的相關法規摘要(只能引用這些,不可自己編造條號或法規):
 ${(score.regs || []).map((r) => `- ${r.src}(${r.title}):${r.text}`).join('\n') || '無'}

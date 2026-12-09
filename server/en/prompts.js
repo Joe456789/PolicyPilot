@@ -125,7 +125,7 @@ export function roleplayReviewPrompt({ client, history, score }) {
 Client: ${client.name} (${client.title}, risk profile ${client.risk}); real needs: ${client.needs.join(', ')}
 Conversation:
 ${chat(history)}
-Score: ${score.total}/100; ${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join(', ')}
+Score (6 items simplified from the insurer's POC scorecard): ${score.total}/100${score.gated ? ' (a compliance red line was crossed, so the whole score is 0)' : ''}; ${score.parts.map((p) => `${p.label} ${p.score}/${p.max}`).join(', ')}
 Rule notes: ${score.notes.join('; ') || 'none'}
 Regulation summaries retrieved by the system (cite only these; never invent article numbers or laws):
 ${(score.regs || []).map((r) => `- ${r.src} (${r.title}): ${r.text}`).join('\n') || 'none'}

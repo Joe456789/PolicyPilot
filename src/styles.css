@@ -1465,3 +1465,7 @@ body[data-demo="1"] .toast { top: 100px; }
   .rp-form .rp-actions .btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
   .modal.cls .rp-head > .btn.ghost { margin-left: auto; }
 }
+
+/* 對練:對應法巴 POC 情境、合規一票否決 */
+.rp-poc { color: var(--green-text); font-size: 12px; }
+.rp-gate { margin: 6px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint-red); border: 1px solid var(--line-red); color: var(--red-text); font-weight: 700; line-height: 1.5; }

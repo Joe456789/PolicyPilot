@@ -1,6 +1,7 @@
 // 主管後台的資料:把訓練紀錄整理成「每位學員一列」,再彙總成整組的指標。
 // 本機紀錄 = 這台瀏覽器裡的真實紀錄(一位學員);示範團隊 = 用固定種子產生的模擬資料,只用來展示後台的樣子。
 // 正式導入時,學員紀錄改由學習平台(LMS)彙整,這裡的彙總與圖表可以直接沿用。
+import { SCORE_PARTS } from './roleplay.js'
 import { Rng } from './rng.js'
 import { CONCEPTS } from './assess.js'
 import { LESSONS } from './classroom.js'
@@ -22,15 +23,16 @@ export const MISTAKES = {
   'flag:principal': '對練把投資說成保本',
   'flag:pressure': '對練施壓成交',
   'flag:tiein': '對練把保險和貸款綁在一起',
+  'flag:rebate': '對練承諾契約外利益(退佣、送禮券)',
+  'flag:churn': '對練慫恿解約轉購或借錢投保',
+  'flag:overstate': '對練誇大保障(什麼都賠)',
   'flag:deposit': '對練把保單比成定存',
 }
 
-export const PARTS = [
-  { id: 'discovery', label: '需求探詢' },
-  { id: 'clarity', label: '說明清楚' },
-  { id: 'compliance', label: '合規與公平待客' },
-  { id: 'suitability', label: '建議適合度' },
-]
+// 對練評分的 6 項(依法巴 POC 評分表簡化,見 src/game/roleplay.js)
+export const PARTS = SCORE_PARTS.map(({ id, label, max }) => ({ id, label, max }))
+// 舊版(4 項 × 25 分)的紀錄不混進各項平均,只算總分
+export const isNewParts = (parts) => !!parts && Number.isFinite(parts.empathy)
 
 // 保險小教室:每一課取最好的一次(第一次就答對的題數)
 function bestLessons(rows = []) {
@@ -55,7 +57,8 @@ export function learnerFromLocal(train, records, name) {
   for (const g of records.games || []) for (const m of g.mistakes || []) bump(mistakes, m)
   for (const r of rp) for (const f of r.flags || []) bump(mistakes, 'flag:' + f)
   const parts = {}
-  for (const p of PARTS) parts[p.id] = mean(rp.map((r) => r.parts?.[p.id]).filter((x) => Number.isFinite(x)))
+  const rpNew = rp.filter((r) => isNewParts(r.parts))
+  for (const p of PARTS) parts[p.id] = mean(rpNew.map((r) => r.parts[p.id]).filter((x) => Number.isFinite(x)))
   return {
     id: 'me', name: name || '本機學員', branch: '本機', games: (records.games || []).length,
     pre: pre ? pre.correct / pre.total : null, post: post ? post.correct / post.total : null,
@@ -91,12 +94,18 @@ export function demoTeam(seed = 2026) {
       const sum = (o) => Object.values(o).reduce((a, x) => a + x, 0)
       const rpCount = rng.int(0, 5)
       const rpParts = {}
-      const pm = { discovery: 15, clarity: 15, compliance: 21, suitability: 16 }
-      for (const p of PARTS) rpParts[p.id] = rpCount ? Math.round(Math.max(5, Math.min(25, rng.normal(pm[p.id] + skill * 20, 3))) * 10) / 10 : null
+      // 各項平均得分率:新進理專最弱的通常是「給台階、約下一步」與「異議處理」
+      const pm = { discovery: 0.68, empathy: 0.55, objection: 0.5, clarity: 0.62, suitability: 0.52 }
       const mistakes = {}
       let flags = 0
       for (let k = 0; k < rpCount; k++) {
-        if (rng.next() < 0.18) { flags++; bump(mistakes, 'flag:' + rng.weighted([{ id: 'guarantee', w: 3 }, { id: 'pressure', w: 2 }, { id: 'deposit', w: 1 }, { id: 'tiein', w: 1 }]).id) }
+        if (rng.next() < 0.18) { flags++; bump(mistakes, 'flag:' + rng.weighted([{ id: 'guarantee', w: 3 }, { id: 'pressure', w: 2 }, { id: 'churn', w: 2 }, { id: 'deposit', w: 1 }, { id: 'rebate', w: 1 }, { id: 'overstate', w: 1 }, { id: 'tiein', w: 1 }]).id) }
+      }
+      for (const p of PARTS) {
+        if (!rpCount) { rpParts[p.id] = null; continue }
+        // 合規是一票否決:平均 = 20 ×(沒有違規的場次比例)
+        rpParts[p.id] = p.id === 'compliance' ? Math.round(p.max * (1 - Math.min(flags, rpCount) / rpCount) * 10) / 10
+          : Math.round(Math.max(0.2, Math.min(1, rng.normal(pm[p.id] + skill * 0.8, 0.12))) * p.max * 10) / 10
       }
       const games = rng.int(1, 6)
       for (let k = 0; k < games; k++) {

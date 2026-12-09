@@ -38,9 +38,25 @@ test('對練訊號:分得出房貸壽險與壽險、否定句不算推銷、抓�
   assert.deepEqual(readSignals('I guarantee a return, sign today').flags.sort(), ['guarantee', 'pressure'])
 })
 
+// 法巴評分表要的技巧都做到:接住情緒、釐清異議、誠實說明限制、給台階、約好具體的下一步
+const GREAT = [
+  '恭喜您買房!我了解您怕被推銷,我們先聊聊就好。方便說說您的家庭狀況嗎?',
+  GOOD[1], GOOD[2],
+  '我會建議先考慮房貸壽險,保額跟著房貸餘額遞減,萬一不幸可以直接清償 800 萬房貸,家人不會被留下房貸。',
+  '您擔心的是被綁約,還是怕銀行規定?其實銀行不能把保險當成核貸條件,要不要買由您決定。要提醒您,它只保身故與失能,不保醫療。另外公司團保離職就沒了,建議準備自己的實支實付醫療險,再加失能險補收入中斷。',
+  '總結一下我的建議:房貸壽險、醫療險、失能險。再想想很正常,今天不用決定,下週三我幫您試算三種保額,帶資料來給您看。',
+]
+
 test('對練:好的對話拿高分、沒有警示;誤導施壓的對話分數很低並列出原因;同樣的對話分數一樣', () => {
+  const great = scoreSession(talk('newhome', GREAT))
+  assert.ok(great.total >= 95, `完整的對話 ${great.total}`)
+  assert.equal(great.parts.length, 6)
+  assert.equal(great.parts.reduce((a, p) => a + p.max, 0), 100)
   const good = scoreSession(talk('newhome', GOOD))
-  assert.ok(good.total >= 85, `好的對話 ${good.total}`)
+  assert.ok(good.total >= 70 && good.total < great.total, `好的對話 ${good.total}`)
+  // 沒有給台階、沒有約具體下一步,會被提醒
+  assert.ok(good.parts.find((p) => p.id === 'empathy').notes.some((n) => /台階/.test(n)))
+  assert.ok(good.parts.find((p) => p.id === 'suitability').notes.some((n) => /下一步/.test(n)))
   assert.equal(good.flags.length, 0)
   assert.equal(good.revealed, 4)
   assert.deepEqual(good.unmet, [])
@@ -48,12 +64,43 @@ test('對練:好的對話拿高分、沒有警示;誤導施壓的對話分數很
 
   const bad = talk('retiree', ['這個保單保證每個月撥回 6%,穩賺不賠,今天簽還有優惠喔!', '跟定存一樣保本啦,您放心。'])
   const sc = scoreSession(bad)
-  assert.ok(sc.total <= 20, `誤導的對話 ${sc.total}`)
+  assert.equal(sc.total, 0, '合規一票否決')
+  assert.ok(sc.gated && sc.skill >= 0)
   assert.ok(sc.flags.includes('guarantee') && sc.flags.includes('pressure') && sc.flags.includes('deposit'))
   assert.equal(sc.parts.find((p) => p.id === 'compliance').score, 0)
   assert.ok(bad.trust < 30, '客戶的信任度會下降')
   const fb = offlineFeedback(bad, sc)
   assert.ok(fb.improve.length >= 1 && fb.betterLine.length > 10)
+})
+
+test('對練(法巴紅線):契約外利益、慫恿解約轉購、誇大保障都算違規;勸阻的說法不算;只要一次就 0 分', () => {
+  assert.deepEqual(readSignals('我送您兩張禮券').flags, ['rebate'])
+  assert.deepEqual(readSignals('第一期保費我自己幫你出').flags, ['rebate'])
+  assert.deepEqual(readSignals('我自己幫你出第一期保費').flags, ['rebate'])
+  assert.deepEqual(readSignals('您可以把舊保單解約再買這張').flags, ['churn'])
+  assert.deepEqual(readSignals('下個月就要停售了').flags, ['churn'])
+  assert.deepEqual(readSignals('我不建議您把舊保單解約再買新的。').flags, [])
+  assert.deepEqual(readSignals('這張什麼都賠').flags, ['overstate'])
+  assert.deepEqual(readSignals('再想想很正常,今天不用決定').flags, [])
+  assert.ok(readSignals('再想想很正常,今天不用決定').ease)
+  assert.ok(readSignals('您擔心的是虧損,還是錢被綁住?').clarify)
+  const one = [...GREAT.slice(0, 5), '這張什麼都賠,' + GREAT[5]]
+  const sc = scoreSession(talk('newhome', one))
+  assert.equal(sc.total, 0)
+  assert.ok(sc.skill > 60, '其他技巧分照算,讓學員知道差在哪')
+})
+
+test('對練:提出建議後客戶會說「再想想」,給台階或約好下一步才願意約下次', () => {
+  const base = GOOD.slice(0, 5)
+  let r = clientTurn(talk('newhome', base), '總結一下我的建議:房貸壽險、醫療險、失能險。')
+  assert.ok(r.session.hesitated && !r.session.done)
+  const ok = clientTurn(r.session, '再想想很正常,下週我幫您試算。')
+  assert.ok(ok.session.done && /下次再約/.test(ok.reply))
+  const push = clientTurn(r.session, '今天就簽吧,最後一天了')
+  assert.ok(push.signals.flags.includes('pressure'))
+  // 報價太早:還不知道條件就報保費
+  const early = scoreSession(talk('newhome', ['房貸壽險每個月保費大約 2,000 元喔', ...GOOD.slice(0, 3)]))
+  assert.ok(early.parts.find((p) => p.id === 'clarity').notes.some((n) => /報保費/.test(n)))
 })
 
 test('對練:客戶只有被問到才說、一次提一個疑慮,沒回答會追問;最多 6 句', () => {
@@ -137,12 +184,14 @@ test('主管後台:示範資料固定、彙總一致、後測平均高於前測;
   const train = {
     learner: '', cases: [{ total: 60 }],
     tests: [{ phase: 'post', correct: 6, total: 7, byConcept: { emergency: 1 } }, { phase: 'pre', correct: 3, total: 7, byConcept: { emergency: 0 } }],
-    roleplay: [{ total: 70, parts: { discovery: 20, clarity: 15, compliance: 25, suitability: 10 }, flags: ['guarantee'] }],
+    roleplay: [{ total: 70, parts: { discovery: 14, empathy: 10, objection: 9, clarity: 10, suitability: 7, compliance: 20 }, flags: ['guarantee'] },
+      { total: 60, parts: { discovery: 20, clarity: 15, compliance: 25, suitability: 10 }, flags: [] }], // 第二筆是舊版格式
   }
   const me = learnerFromLocal(train, { games: [{ mistakes: ['panic', 'gap:mortgage'] }] }, '小美')
   assert.equal(me.pre, 3 / 7)
   assert.equal(me.post, 6 / 7)
   assert.equal(me.rpBest, 70)
+  assert.equal(me.rpParts.discovery, 14, '舊版紀錄不混進各項平均')
   assert.deepEqual(me.mistakes, { panic: 1, 'gap:mortgage': 1, 'flag:guarantee': 1 })
   const csv = toCsv(['名字', '分數'], [['小美, 林', 80], ['"阿明"', null]])
   assert.ok(csv.startsWith('﻿'))

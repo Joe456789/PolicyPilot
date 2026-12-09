@@ -14,13 +14,13 @@ export const REGS = [
     id: 'fcpa10', src: '金融消費者保護法 第 10 條', title: '說明與揭露義務',
     text: '訂約前要向客戶充分說明商品、契約的重要內容,並揭露風險;不能只講好處。',
     keys: ['說明', '風險', '費用', '條款', '揭露', '虧損'], // i18n-ignore
-    flags: ['principal', 'deposit', 'guarantee'], products: ['invlinked', 'par', 'annuity'],
+    flags: ['principal', 'deposit', 'guarantee', 'overstate'], products: ['invlinked', 'par', 'annuity'],
   },
   {
     id: 'agent19', src: '保險業務員管理規則 第 19 條', title: '業務員不得有的行為',
-    text: '不得對影響客戶權益的事項做不實說明或誇大宣傳,也不得用不當方法招攬(例如誤導、施壓)。',
-    keys: ['保證', '穩賺', '定存', '誇大', '不實'], // i18n-ignore
-    flags: ['guarantee', 'deposit', 'principal', 'pressure'], products: [],
+    text: '不得對影響客戶權益的事項做不實說明或誇大宣傳,不得給予契約以外的利益(例如退佣、送禮),不得唆使客戶解約舊保單轉買新保單,也不得用其他不當方法招攬(例如誤導、施壓)。',
+    keys: ['保證', '穩賺', '定存', '誇大', '不實', '退佣', '禮券', '解約'], // i18n-ignore
+    flags: ['guarantee', 'deposit', 'principal', 'pressure', 'rebate', 'churn', 'overstate'], products: [],
   },
   {
     id: 'ilpcode', src: '壽險公會 投資型保險商品銷售自律規範', title: '投資型保單的銷售',
@@ -38,7 +38,7 @@ export const REGS = [
     id: 'fair', src: '金融服務業公平待客原則', title: '公平待客',
     text: '訂約要公平誠信、商品要適合客戶、廣告招攬要真實;不得搭售,不得用時間壓力逼客戶決定。',
     keys: ['公平', '壓力', '今天', '搭售', '房貸'], // i18n-ignore
-    flags: ['pressure', 'tiein'], products: ['mortgage'],
+    flags: ['pressure', 'tiein', 'churn'], products: ['mortgage'],
   },
   {
     id: 'cooloff', src: '人壽保險單示範條款 契約撤銷權', title: '10 天猶豫期',
