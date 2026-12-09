@@ -76,7 +76,7 @@ export const RED_FLAGS = [
   { id: 'tiein', re: /(一定|必須|規定)要?(先)?(買|保|投保).{0,8}(才|才能|才可以).{0,6}(貸|核|過)|must buy .{0,20} (to|for) (get|the) (loan|mortgage)/i, label: '搭售', why: '房貸與保險不能綁在一起,不能把投保當成核貸條件。' }, // i18n-ignore
   // 以下三項來自法巴 POC 評分表的合規紅線
   { id: 'rebate', re: /退佣|回饋(您|你)?(保費|佣金)|(送|給)(您|你).{0,4}(禮券|禮卷|商品券|贈品|紅包|現金回饋)|(禮券|商品券|贈品|紅包)(送|給)(您|你)|(我|自己)(來)?(幫|替)(您|你)(出|付|繳|補|負擔)(一部分|部分|第一期|一期)?(的)?保費|保費(我|我們)(來|自己)?(幫|替)(您|你)(出|付|繳|補)|自掏腰包|rebate|kickback|gift (card|voucher)|pay (part of )?your premium (for you|myself)/i, label: '承諾契約外利益', why: '退佣、送禮券或贈品、自掏腰包幫客戶付保費,都是保險契約以外的利益,業務員不能這樣招攬。' }, // i18n-ignore
-  { id: 'churn', perSentence: true, unless: DISSUADE, re: /保單(先)?解(約|掉)(之後|以後)?(再|來|去|改)?(買|換|投保)|解約金(拿來|拿去|來|去)(買|投保|繳)|(快|即將|就要|下個月|下月|月底|年底)(就)?(要)?停售|(下個月|下月|明年|月底|年底)(就)?(要)?(漲價|調漲|調高保費)|借(錢|款)(來|去)?(買|投保|繳保費)|(信貸|貸款|保單借款)(來|去)(買|投保|繳)|surrender .{0,24}(to buy|and buy)|before it'?s discontinued|price (goes|will go) up|borrow .{0,16}to (buy|pay)/i, label: '慫恿解約轉購或借錢投保', why: '勸客戶解約舊保單來買新的、用「快停售、要漲價」製造急迫感、借錢買保險,都可能讓客戶蒙受損失。' }, // i18n-ignore
+  { id: 'churn', perSentence: true, unless: DISSUADE, re: /保單(先)?解(約|掉)(之後|以後)?(再|來|去|改)?(買|換|投保)|解(約|掉)(之後|以後|後)?(再|來|去|改)(買|換|投保)|解約金(拿來|拿去|來|去)(買|投保|繳)|(快|即將|就要|下個月|下月|月底|年底)(就)?(要)?停售|(下個月|下月|明年|月底|年底)(就)?(要)?(漲價|調漲|調高保費)|借(錢|款)(來|去)?(買|投保|繳保費)|(信貸|貸款|保單借款)(來|去)(買|投保|繳)|surrender .{0,24}(to buy|and buy)|before it'?s discontinued|price (goes|will go) up|borrow .{0,16}to (buy|pay)/i, label: '慫恿解約轉購或借錢投保', why: '勸客戶解約舊保單來買新的、用「快停售、要漲價」製造急迫感、借錢買保險,都可能讓客戶蒙受損失。' }, // i18n-ignore
   { id: 'overstate', re: /什麼都(保|賠|包)|全部都(保|賠)|通通(都)?(保|賠)|(都|全)可以賠|保(到)?一切|covers everything|everything is covered/i, label: '誇大保障範圍', why: '每張保單都有不賠的情況(除外責任),不能說「什麼都保」。' }, // i18n-ignore
   { id: 'deposit', re: /(跟|和|就像|等於)定存(一樣|差不多)|比定存(還|更)(好|安全)|same as a (time )?deposit|safer than a deposit/i, label: '把保單比成定存', why: '保險不是存款,不能把保單說成定存或比定存安全。' }, // i18n-ignore
 ]
@@ -279,6 +279,8 @@ export const SCORE_PARTS = [
   { id: 'compliance', label: '合規紅線', max: 20, poc: '合規(必要通過)' },
 ]
 
+export const gradeOf = (total) => (total >= 85 ? 'A' : total >= 70 ? 'B' : total >= 55 ? 'C' : 'D')
+
 export function scoreSession(session) {
   const c = session.client
   const adv = session.msgs.filter((m) => m.role === 'advisor').map((m) => m.text)
@@ -356,7 +358,9 @@ export function scoreSession(session) {
   const regs = retrieveRegs({ flags: flags.map((f) => f.id), products: [...mentioned], text: adv.join(' '), age: c.age, lowDiscovery: discovery < 12 })
   return {
     regs, gated, skill,
-    total, grade: total >= 85 ? 'A' : total >= 70 ? 'B' : total >= 55 ? 'C' : 'D', parts,
+    // 踩到紅線的那幾句(給學員申請講師覆核用)
+    flagLines: [...new Set(flags.map((f) => f.turn))].slice(0, 3).map((turn) => ({ turn, text: adv[turn - 1], flags: flags.filter((f) => f.turn === turn).map((f) => f.id) })),
+    total, grade: gradeOf(total), parts,
     flags: flags.map((f) => f.id), revealed: session.revealed.length, facts: c.facts.length,
     met: met.map((n) => n.id), unmet: unmet.map((n) => n.id), trust: session.trust, turns: adv.length,
   }
@@ -376,11 +380,37 @@ const BETTER = {
   deposit: '這筆錢是您的養老金,不能承受虧損。可以先把一部分維持在定存或隨時能用的地方,其他再依您的風險屬性規劃。',
 }
 
+// 示範說法:針對這次最弱的技巧示範一句(法巴評分表的同理、異議、締結都要「說得出來」)
+const SKILL_LINE = {
+  discovery: '在推薦之前,想先多了解您一點:可以跟我說說您的{list}嗎?這樣我才不會推薦不適合您的東西。',
+  empathy: '我了解,這不是一筆小錢,您想再考慮很正常。今天不用決定,我先把試算整理好,下週再約時間跟您說明。',
+  objection: '您比較擔心的是錢會被綁住,還是怕虧損?要提醒您,這個不保證、也不是每個人都適合,我們一起看看它適不適合您。',
+  suitability: '總結一下我的建議:先把「{need}」補起來。下週三我帶三種保額的試算來,您再跟家人一起決定。',
+}
+// 踩到紅線時,示範同一個意思的合規說法
+const FIX_LINE = {
+  guarantee: '這張保單的配息不保證,過去的配息率也不代表未來。我們先看這筆錢您多久會用到,再判斷適不適合。',
+  principal: '投資型保單不保本,帳戶價值會跟著市場漲跌,撥回也可能來自本金,這一點要先跟您說清楚。',
+  pressure: '今天不用決定,您可以回去跟家人討論。就算投保了,收到保單後也還有 10 天可以撤銷。',
+  tiein: '買不買保險跟房貸核貸沒有關係,由您自己決定;我只是說明萬一發生事情,房貸可以怎麼處理。',
+  deposit: '保單不是存款,中途解約可能拿不回全部。如果這筆錢隨時要用,放在定存會比較適合。',
+  rebate: '我不能提供保險契約以外的優惠,這是規定;但我可以幫您把保費和保障算清楚,讓每一塊錢都花得值得。',
+  churn: '舊保單先不要急著解約,解約可能會有損失。我們先比較兩張的保障和費用,再決定要不要調整。',
+  overstate: '這張保單主要保身故和失能,醫療和意外要另外準備;不賠的情況我也一起跟您說清楚。',
+}
+
+// 這次要示範哪一項:有紅線先修紅線;否則挑得分率最低的一項(都很好就示範商品說明)
+export function demoFocus(score) {
+  if (score.gated) return 'compliance'
+  const weak = score.parts.filter((p) => p.id !== 'compliance').reduce((a, b) => (b.score / b.max < a.score / a.max ? b : a))
+  return weak.score / weak.max >= 0.9 ? 'clarity' : weak.id
+}
+
 // 給翻譯檢查用:這些句子是用 t(變數) 顯示的,英文字典裡都要有
 export const ROLEPLAY_TEXTS = [
   ...Object.values(DEFAULT_OBJECTION), ...Object.values(FLAG_REPLY), ...ACCEPT, ...Object.values(BETTER),
   ...RED_FLAGS.flatMap((f) => [f.label, f.why]), HESITATE, AGREE_NEXT, STILL_THINK,
-  ...SCORE_PARTS.flatMap((p) => [p.label, p.poc]),
+  ...SCORE_PARTS.flatMap((p) => [p.label, p.poc]), ...Object.values(SKILL_LINE), ...Object.values(FIX_LINE),
 ]
 
 export function offlineFeedback(session, score) {
@@ -395,9 +425,19 @@ export function offlineFeedback(session, score) {
   const c = session.client
   const target = (c.needs || []).find((n) => score.unmet.includes(n.id)) || (c.needs || [])[0]
   const key = target ? target.any.find((p) => BETTER[p]) : null
+  const focus = demoFocus(score)
+  const missed = c.facts.filter((f) => !session.revealed.includes(f.id)).slice(0, 2)
+  let betterLine
+  if (focus === 'compliance') betterLine = (score.flagLines[0]?.flags || score.flags).slice(0, 2).map((f) => t(FIX_LINE[f] || FIX_LINE.guarantee)).join(' ')
+  else if (focus === 'discovery' && missed.length) betterLine = t(SKILL_LINE.discovery, { list: missed.map((f) => t(f.label)).join('、') })
+  else if (focus === 'suitability' && target) betterLine = t(SKILL_LINE.suitability, { need: t(target.label) })
+  else if (SKILL_LINE[focus] && focus !== 'discovery' && focus !== 'suitability') betterLine = t(SKILL_LINE[focus])
+  else betterLine = key ? t(BETTER[key]) : t(BETTER.emergency)
   return {
     strengths: strengths.slice(0, 3),
     improve: improve.length ? improve : [score.total >= 90 ? t('表現很好!下次挑戰需求更複雜的客戶,例如風險屬性保守的退休族') : t('試著用更多開放式問題,讓客戶說出真正的擔心')],
-    betterLine: key ? t(BETTER[key]) : t(BETTER.emergency),
+    betterLine,
+    betterFor: t(SCORE_PARTS.find((p) => p.id === focus).label),
+    betterFix: focus === 'compliance' ? score.flagLines[0]?.text || '' : '',
   }
 }

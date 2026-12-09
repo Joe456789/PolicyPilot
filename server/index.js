@@ -7,7 +7,7 @@ import { aiStatus, generateJson } from './gemini.js'
 import { systemFor, narratePrompt, directorPrompt, askPrompt, advisorPrompt, stagePrompt, coachPrompt, banterPrompt, roleplayPrompt, roleplayReviewPrompt } from './prompts.js'
 import { lookupGlossary } from '../src/game/glossary.js'
 import { normLang, strFor } from './lang.js'
-import { createRoom, joinRoom, readRoom, postSnap, postLearner, postCheckpoint, hostAction } from './rooms.js'
+import { createRoom, joinRoom, readRoom, postSnap, postLearner, postCheckpoint, postAppeal, hostAction } from './rooms.js'
 import { mockNarrate, mockDirector, mockAsk, mockAdvisor, mockStage, mockCoach, mockBanter, mockRoleplay, mockRoleplayReview } from './mock.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -152,7 +152,7 @@ app.post('/api/roleplay', (req, res) => {
   if (b.mode === 'review') {
     const sc = b.score || {}
     const score = {
-      total: num(sc.total), gated: !!sc.gated,
+      total: num(sc.total), gated: !!sc.gated, focus: S(sc.focus, 16), fix: S(sc.fix, 300),
       parts: (Array.isArray(sc.parts) ? sc.parts : []).slice(0, 6).map((p) => ({ label: S(p?.label, 16), score: num(p?.score), max: num(p?.max, 25) })),
       notes: (Array.isArray(sc.notes) ? sc.notes : []).slice(0, 8).map((n) => S(n, 120)),
       regs: (Array.isArray(sc.regs) ? sc.regs : []).slice(0, 4).map((r) => ({ src: S(r?.src, 60), title: S(r?.title, 30), text: S(r?.text, 160) })),
@@ -320,6 +320,7 @@ app.post('/api/rooms/:code/read', (req, res) => roomCall(res, () => readRoom(req
 app.post('/api/rooms/:code/snap', (req, res) => roomCall(res, () => postSnap(req.params.code, req.body || {})))
 app.post('/api/rooms/:code/learner', (req, res) => roomCall(res, () => postLearner(req.params.code, req.body || {})))
 app.post('/api/rooms/:code/checkpoint', (req, res) => roomCall(res, () => postCheckpoint(req.params.code, req.body || {})))
+app.post('/api/rooms/:code/appeal', (req, res) => roomCall(res, () => postAppeal(req.params.code, req.body || {})))
 app.post('/api/rooms/:code/host', (req, res) => roomCall(res, () => hostAction(req.params.code, req.body || {})))
 
 // 前端靜態檔(正式環境:同一個容器同時提供 API 與網頁)

@@ -46,7 +46,7 @@ export function createRoom({ title, checkpoints, years } = {}, now = Date.now())
     code: newCode(), hostKey: token(), title: str(title, 30) || '保險大富翁工作坊', // i18n-ignore
     checkpoints: [...new Set(cps)].sort((a, b) => a - b).slice(0, 4),
     years: [12, 20, 30].includes(num(years)) ? num(years) : 20,
-    status: 'lobby', created: now, touched: now, members: new Map(), log: [],
+    status: 'lobby', created: now, touched: now, members: new Map(), log: [], appeals: [],
   }
   rooms.set(room.code, room)
   return { code: room.code, hostKey: room.hostKey }
@@ -160,7 +160,7 @@ export function postCheckpoint(code, { id, token: tok, player, year, total, grad
   const y = Math.round(num(year))
   target.checkpoints[y] = {
     state: 'done', at: now, by: m.id, byName: m.name, total: Math.max(0, Math.min(100, num(total))), grade: str(grade, 4),
-    parts: parts && typeof parts === 'object' ? Object.fromEntries(Object.entries(parts).slice(0, 4).map(([k, v]) => [str(k, 16), num(v)])) : {},
+    parts: parts && typeof parts === 'object' ? Object.fromEntries(Object.entries(parts).slice(0, 6).map(([k, v]) => [str(k, 16), num(v)])) : {},
     tip: str(tip, 160), flags: (Array.isArray(flags) ? flags : []).slice(0, 6).map((f) => str(f, 16)),
   }
   room.touched = now
@@ -168,9 +168,52 @@ export function postCheckpoint(code, { id, token: tok, player, year, total, grad
   return viewRoom(room, { self: m.id })
 }
 
-export function hostAction(code, { hostKey, action } = {}, now = Date.now()) {
+// 合規紅線一票否決時,學員可以申請講師覆核(轉人工)。只收被判違規的那幾句與分數,不收其他資料。
+const MAX_APPEALS = 50
+const PER_MEMBER = 10
+export function postAppeal(code, { id, token: tok, appeal } = {}, now = Date.now()) {
+  const room = getRoom(code)
+  const m = room && auth(room, id, tok)
+  if (!m) throw Object.assign(new Error('auth'), { code: 'forbidden' })
+  const a = appeal && typeof appeal === 'object' ? appeal : {}
+  const lines = (Array.isArray(a.lines) ? a.lines : []).slice(0, 3).map((l) => ({
+    turn: Math.max(1, Math.min(20, Math.round(num(l?.turn, 1)))), text: str(l?.text, 300),
+    flags: (Array.isArray(l?.flags) ? l.flags : []).slice(0, 8).map((f) => str(f, 16)).filter((f) => /^[a-z]{2,16}$/.test(f)),
+  })).filter((l) => l.text)
+  if (!lines.length) throw Object.assign(new Error('no lines'), { code: 'bad_request' })
+  room.appeals = room.appeals || []
+  if (room.appeals.length >= MAX_APPEALS || room.appeals.filter((x) => x.by === m.id).length >= PER_MEMBER) throw Object.assign(new Error('too many'), { code: 'busy' })
+  const player = a.player ? room.members.get(str(a.player, 40)) : null
+  const ap = {
+    id: crypto.randomBytes(5).toString('hex'), by: m.id, at: now, status: 'pending',
+    rid: Math.round(num(a.rid)), client: str(a.client, 12), lines, reason: str(a.reason, 100),
+    skill: Math.max(0, Math.min(80, Math.round(num(a.skill)))),
+    // 工作坊階段對練:覆核改判後,同步更新那位玩家那一年的對練分數
+    ...(player && (player.id === m.id || player.team === m.team) ? { player: player.id, year: Math.round(num(a.year)) } : {}),
+  }
+  room.appeals.unshift(ap)
+  room.touched = now
+  note(room, `${maskName(m.name)} 申請講師覆核一次對練的合規判定`, now) // i18n-ignore
+  return viewRoom(room, { self: m.id })
+}
+
+export function hostAction(code, { hostKey, action, appeal, decision } = {}, now = Date.now()) {
   const room = getRoom(code)
   if (!room || room.hostKey !== str(hostKey, 64)) throw Object.assign(new Error('auth'), { code: 'forbidden' })
+  if (action === 'review') {
+    const ap = (room.appeals || []).find((x) => x.id === str(appeal, 16))
+    if (!ap || !['upheld', 'overturned'].includes(decision)) throw Object.assign(new Error('bad review'), { code: 'bad_request' })
+    ap.status = decision
+    ap.decidedAt = now
+    ap.total = decision === 'overturned' ? ap.skill + 20 : 0
+    const cp = ap.player && room.members.get(ap.player)?.checkpoints?.[ap.year]
+    if (cp && cp.state === 'done') {
+      cp.total = ap.total
+      if (decision === 'overturned') { cp.flags = []; cp.parts = { ...cp.parts, compliance: 20 }; cp.reviewed = true }
+    }
+    room.touched = now
+    return viewRoom(room, { host: true })
+  }
   if (action === 'start') room.status = 'playing'
   else if (action === 'end') room.status = 'ended'
   else if (action === 'lobby') room.status = 'lobby'
@@ -190,7 +233,12 @@ export function viewRoom(room, { self = null, host = false } = {}) {
     // 對練用的客戶設定只給同組的人(理專要用)
     ...(m.client && (host || (self && room.members.get(self)?.team === m.team)) ? { client: m.client } : {}),
   }))
-  return { code: room.code, title: room.title, status: room.status, expires: room.touched + TTL, checkpoints: room.checkpoints, years: room.years, members, log: room.log.slice(0, 12) }
+  // 覆核申請:講師看全部(名字依講師畫面的遮罩設定顯示),學員只看自己的
+  const appeals = (room.appeals || []).filter((a) => host || a.by === self).map((a) => {
+    const who = room.members.get(a.by)
+    return { ...a, name: who ? (host ? who.name : maskName(who.name)) : '', masked: who ? maskName(who.name) : '' }
+  })
+  return { code: room.code, title: room.title, status: room.status, expires: room.touched + TTL, checkpoints: room.checkpoints, years: room.years, members, log: room.log.slice(0, 12), appeals }
 }
 
 export function readRoom(code, { id, token: tok, hostKey } = {}) {

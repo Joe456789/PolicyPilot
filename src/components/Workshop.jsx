@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { roomApi, useRoom, loadRoomId, saveRoomId, pushRoomData, ROOM_ERRORS, ROLE_LABEL } from '../room.js'
 import { toCsv, PARTS } from '../game/team.js'
+import { RED_FLAGS } from '../game/roleplay.js'
 import { wan } from '../game/format.js'
 import { t } from '../i18n.js'
 import { sfx } from '../sfx.js'
@@ -216,6 +217,7 @@ function HostDesk({ id, onLeave, onBack, onOpenManager }) {
           <button className="btn ghost" onClick={onLeave}>{t('關閉工作坊')}</button>
         </div>
       </div>
+      <HostAppeals id={id} appeals={room.appeals || []} reveal={reveal} />
       {room.members.length === 0 && <p className="ws-empty">{t('還沒有學員加入。請學員打開遊戲,按「工作坊版 → 輸入邀請碼加入」。')}</p>}
       <div className="ws-teams">
         {groupByTeam(room.members).map(([team, ms]) => (
@@ -274,6 +276,7 @@ function LearnerDesk({ id, onLeave, onBack, onStartLife }) {
         </div>
       </div>
       {!isPlayer && <AdvisorBoard id={id} room={room} />}
+      <MyAppeals appeals={room.appeals || []} />
       <section className="ws-team">
         <h3>{t('第 {x} 組', { x: id.team })}</h3>
         {mates.map((m) => <Progress key={m.id} m={m} checkpoints={room.checkpoints} reveal={m.id === id.id} />)}
@@ -293,6 +296,7 @@ function AdvisorBoard({ id, room }) {
     window.dispatchEvent(new CustomEvent('pp-roleplay', {
       detail: {
         client: m.client,
+        appealCtx: { player: m.id, year }, // 這次對練如果申請覆核,改判後同步更新玩家那一年的分數
         onScored: async (score, fb) => {
           const r = await roomApi.checkpoint(id, {
             player: m.id, year, total: score.total, grade: score.grade, flags: score.flags,
@@ -416,5 +420,59 @@ function JoinQr({ code, expires }) {
         </div>
       )}
     </>
+  )
+}
+
+const FLAG_LABEL = Object.fromEntries(RED_FLAGS.map((f) => [f.id, f.label]))
+
+// 講師覆核(轉人工):學員覺得「合規紅線」判錯了,講師看句子後決定維持或改判
+function HostAppeals({ id, appeals, reveal }) {
+  const [busy, setBusy] = useState(null)
+  if (!appeals.length) return null
+  const pending = appeals.filter((a) => a.status === 'pending')
+  async function review(a, decision) {
+    setBusy(a.id)
+    const r = await roomApi.host(id, 'review', { appeal: a.id, decision })
+    setBusy(null)
+    if (r.ok) pushRoomData(r.data)
+  }
+  return (
+    <section className="ws-appeals">
+      <h3>🙋 {t('覆核申請')} {pending.length > 0 && <span className="ws-badge">{t('{n} 件待處理', { n: pending.length })}</span>}</h3>
+      <p className="muted small">{t('合規紅線是一票否決,系統用關鍵字判斷,難免誤判。請看學員的原句決定;改判的句子可以回報給團隊,用來修正判斷規則。')}</p>
+      <ul>
+        {appeals.slice(0, 12).map((a) => (
+          <li key={a.id} className={`ws-appeal ${a.status}`}>
+            <div className="ws-appeal-h"><b>{reveal ? a.name : a.masked}</b> · {t(a.client)}{a.year ? ` · ${t('第 {y} 年對練', { y: a.year })}` : ''}</div>
+            {a.lines.map((l) => <p key={l.turn} className="ws-appeal-line">「{l.text}」<small> → {l.flags.map((f) => t(FLAG_LABEL[f] || f)).join('、')}</small></p>)}
+            {a.reason && <p className="small">💬 {a.reason}</p>}
+            {a.status === 'pending' ? (
+              <div className="ws-acts">
+                <button className="btn small" disabled={busy === a.id} onClick={() => review(a, 'upheld')}>{t('確實違規,維持 0 分')}</button>
+                <button className="btn primary small" disabled={busy === a.id} onClick={() => review(a, 'overturned')}>{t('判錯了,改回 {n} 分', { n: a.skill + 20 })}</button>
+              </div>
+            ) : <p className="small"><b>{a.status === 'overturned' ? '✓ ' + t('已改判為 {n} 分', { n: a.total }) : '✗ ' + t('已維持 0 分')}</b></p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// 學員端:自己申請的覆核結果
+function MyAppeals({ appeals }) {
+  if (!appeals.length) return null
+  return (
+    <section className="ws-appeals">
+      <h3>🙋 {t('我的覆核申請')}</h3>
+      <ul>
+        {appeals.map((a) => (
+          <li key={a.id} className={`ws-appeal ${a.status}`}>
+            <span>{t(a.client)}:「{a.lines[0]?.text}」</span>{' '}
+            <b>{a.status === 'pending' ? '⏳ ' + t('等講師覆核') : a.status === 'overturned' ? '✓ ' + t('講師改判,分數改回 {n} 分', { n: a.total }) : '✗ ' + t('講師維持違規判定')}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

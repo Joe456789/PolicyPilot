@@ -29,7 +29,7 @@ export default function TrainingLayer() {
   }, [])
   const close = () => setPanel(null)
   if (!panel) return null
-  if (panel.kind === 'roleplay') return <RoleplayCenter game={panel.game} initialClient={panel.client} aiOn={ai} onClose={() => { panel.onClose?.(); close() }} onScored={panel.onScored} />
+  if (panel.kind === 'roleplay') return <RoleplayCenter game={panel.game} initialClient={panel.client} aiOn={ai} onClose={() => { panel.onClose?.(); close() }} onScored={panel.onScored} appealCtx={panel.appealCtx} />
   if (panel.kind === 'test') return <AssessModal key={panel.phase} phase={panel.phase} onClose={close} />
   if (panel.kind === 'case') return <CaseChallenge key={panel.caseId || 'pick'} initialCase={panel.caseId} onClose={close} onRoleplay={(client) => setPanel({ kind: 'roleplay', client })} />
   if (panel.kind === 'classroom') return <Classroom key={panel.lesson || 'list'} initialLesson={panel.lesson} onClose={close} />

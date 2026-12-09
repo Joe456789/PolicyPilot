@@ -1,7 +1,8 @@
 // 工作坊房間(前端):講師開房、學員用邀請碼加入,定時回報進度與訓練成績。
 // 身分存在 sessionStorage:同一個分頁重新整理還在,關掉分頁就離開房間。
 import { useEffect, useRef, useState } from 'react'
-import { loadTraining } from './training.js'
+import { loadTraining, updateTraining } from './training.js'
+import { gradeOf } from './game/roleplay.js'
 import { loadRecords } from './game/records.js'
 import { learnerFromLocal } from './game/team.js'
 
@@ -35,7 +36,8 @@ export const roomApi = {
   snap: (id, snap, client) => call(`/api/rooms/${enc(id.code)}/snap`, { id: id.id, token: id.token, snap, client }),
   learner: (id, learner) => call(`/api/rooms/${enc(id.code)}/learner`, { id: id.id, token: id.token, learner }),
   checkpoint: (id, body) => call(`/api/rooms/${enc(id.code)}/checkpoint`, { id: id.id, token: id.token, ...body }),
-  host: (id, action) => call(`/api/rooms/${enc(id.code)}/host`, { hostKey: id.hostKey, action }),
+  host: (id, action, extra = {}) => call(`/api/rooms/${enc(id.code)}/host`, { hostKey: id.hostKey, action, ...extra }),
+  appeal: (id, appeal) => call(`/api/rooms/${enc(id.code)}/appeal`, { id: id.id, token: id.token, appeal }),
 }
 
 export const ROOM_ERRORS = {
@@ -64,7 +66,7 @@ export function useRoom(id, ms = 3000) {
     const tick = async () => {
       const r = await roomApi.read(idRef.current)
       if (!alive) return
-      if (r.ok) { setRoom(r.data); setError(null) } else setError(r.error)
+      if (r.ok) { setRoom(r.data); setError(null); applyReviews(r.data.appeals) } else setError(r.error)
       timer = setTimeout(tick, document.hidden ? ms * 3 : ms)
     }
     tick()
@@ -75,7 +77,23 @@ export function useRoom(id, ms = 3000) {
   return [room, error]
 }
 // 送出資料後伺服器會回傳最新房間狀態,直接更新畫面,不用等下一次讀取
-export const pushRoomData = (data) => { if (data) window.dispatchEvent(new CustomEvent('pp-room-data', { detail: data })) }
+export const pushRoomData = (data) => { if (data) { applyReviews(data.appeals); window.dispatchEvent(new CustomEvent('pp-room-data', { detail: data })) } }
+
+// 講師覆核有結果了:更新這台裝置上的申請紀錄;改判的話,把那次對練的分數改回來(主管後台、班級後台跟著更新)
+export function applyReviews(appeals) {
+  if (!Array.isArray(appeals) || !appeals.length) return
+  const mine = loadTraining().appeals.filter((x) => x.serverId && x.status === 'pending')
+  for (const a of appeals) {
+    if (a.status === 'pending') continue
+    const local = mine.find((x) => x.serverId === a.id)
+    if (!local) continue
+    updateTraining('appeals', (x) => x.serverId === a.id, { status: a.status, total: a.total })
+    if (!local.rid) continue
+    updateTraining('roleplay', (r) => r.at === local.rid, (r) => (a.status === 'overturned'
+      ? { total: a.total, grade: gradeOf(a.total), flags: [], parts: { ...(r.parts || {}), compliance: 20 }, reviewed: 'overturned' }
+      : { reviewed: 'upheld' }))
+  }
+}
 
 export const ROLE_LABEL = { player: '玩家', advisor: '理專' }
 

@@ -79,6 +79,8 @@ test('對練(法巴紅線):契約外利益、慫恿解約轉購、誇大保障�
   assert.deepEqual(readSignals('我自己幫你出第一期保費').flags, ['rebate'])
   assert.deepEqual(readSignals('您可以把舊保單解約再買這張').flags, ['churn'])
   assert.deepEqual(readSignals('下個月就要停售了').flags, ['churn'])
+  assert.deepEqual(readSignals('那張保單費用太高,可以考慮解約再買定期壽險').flags, ['churn'])
+  assert.deepEqual(readSignals('不要急著解約再買新的').flags, [])
   assert.deepEqual(readSignals('我不建議您把舊保單解約再買新的。').flags, [])
   assert.deepEqual(readSignals('這張什麼都賠').flags, ['overstate'])
   assert.deepEqual(readSignals('再想想很正常,今天不用決定').flags, [])

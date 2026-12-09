@@ -1,8 +1,9 @@
 import { voiceProfile, pickVoice } from './voice.js'
 import { useEffect, useRef, useState } from 'react'
-import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS } from '../game/roleplay.js'
+import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS, RED_FLAGS } from '../game/roleplay.js'
 import { POC_SCENARIOS } from '../game/clients.js'
 import { addTraining, loadTraining } from '../training.js'
+import { roomApi, loadRoomId, pushRoomData } from '../room.js'
 import { recommendNext } from '../game/adaptive.js'
 import { CASES } from '../game/cases.js'
 const caseFor = (c) => CASES.find((x) => x.clientId === c?.id) || null
@@ -12,11 +13,11 @@ import { t, getLang } from '../i18n.js'
 
 // AI 客戶對練:你是理專,客戶由 Gemini 扮演(沒有 AI 時用離線規則)。
 // 客戶「這一句要表達什麼」與分數都由規則決定(src/game/roleplay.js),AI 只負責把話說得像真人。
-export default function RoleplayCenter({ game, initialClient, aiOn, onClose, onScored }) {
+export default function RoleplayCenter({ game, initialClient, aiOn, onClose, onScored, appealCtx }) {
   const [client, setClient] = useState(initialClient || null)
   const [round, setRound] = useState(0)
   if (!client) return <ClientPicker game={game} onPick={setClient} onClose={onClose} />
-  return <Session key={`${client.id}-${round}`} client={client} aiOn={aiOn} onScored={onScored} onBack={() => setClient(null)} onRetry={() => setRound((r) => r + 1)} onClose={onClose} />
+  return <Session key={`${client.id}-${round}`} client={client} aiOn={aiOn} onScored={onScored} appealCtx={appealCtx} onBack={() => setClient(null)} onRetry={() => setRound((r) => r + 1)} onClose={onClose} />
 }
 
 const LEVELS = { 1: '入門', 2: '進階', 3: '挑戰' }
@@ -106,7 +107,7 @@ function speak(text, client) {
 if (canSpeak) { try { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices() } catch { /* 忽略 */ } }
 const TTS_KEY = 'policypilot.rp.tts'
 
-function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
+function Session({ client, aiOn, onBack, onRetry, onClose, onScored, appealCtx }) {
   const [tts, setTts] = useState(() => { try { return localStorage.getItem(TTS_KEY) === '1' } catch { return false } })
   const [listening, setListening] = useState(false)
   const recRef = useRef(null)
@@ -153,21 +154,23 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
     sfx.click()
     const score = scoreSession(session)
     const fb0 = offlineFeedback(session, score)
-    setResult({ score, feedback: fb0, ai: false, loading: aiOn })
+    const at = Date.now()
+    setResult({ score, feedback: fb0, ai: false, loading: aiOn, at })
     onScored?.(score, fb0)
     addTraining('roleplay', {
+      at,
       client: client.id, clientName: client.name, total: score.total, grade: score.grade, turns: score.turns, flags: score.flags,
       parts: Object.fromEntries(score.parts.map((p) => [p.id, p.score])),
     })
     if (!aiOn) return
     const out = await ai.roleplayReview({
       client: payload(client), history: session.msgs,
-      score: { total: score.total, gated: score.gated, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
+      score: { total: score.total, gated: score.gated, focus: fb0.betterFor, fix: fb0.betterFix, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
     })
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
       ...r, loading: false, ai: !!out,
-      feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine } : r.feedback,
+      feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine, betterFor: r.feedback.betterFor, betterFix: r.feedback.betterFix } : r.feedback,
     }))
   }
 
@@ -196,7 +199,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
               </div>
             ))}
             {busy && <div className="msg bot"><div className="bubble2 typing"><i /><i /><i /></div></div>}
-            {result && <Result score={result.score} feedback={result.feedback} aiTag={result.ai} loading={result.loading} />}
+            {result && <Result score={result.score} feedback={result.feedback} aiTag={result.ai} loading={result.loading} appeal={result.score.gated ? { rid: result.at, client: client.name, ...(appealCtx || {}) } : null} />}
             <div ref={end} />
           </div>
           <aside className="rp-side">
@@ -245,11 +248,12 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored }) {
   )
 }
 
-function Result({ score, feedback, aiTag, loading }) {
+function Result({ score, feedback, aiTag, loading, appeal }) {
   return (
     <section className="rp-result" aria-live="polite">
       <div className="rp-total"><b>{score.total}</b><span>/100 · {score.grade}</span></div>
       {score.gated && <p className="rp-gate">⛔ {t('合規未通過:這次出現紅線話術,總分直接 0 分(和法巴的評分表一樣,合規一票否決)。不算合規的話,其他 5 項共 {n}/80 分。', { n: score.skill })}</p>}
+      {score.gated && appeal && <AppealBox score={score} appeal={appeal} />}
       <ul className="rp-parts">
         {score.parts.map((p) => (
           <li key={p.id}>
@@ -263,7 +267,11 @@ function Result({ score, feedback, aiTag, loading }) {
         <h4>{aiTag ? t('✨ AI 教練回饋') : t('教練回饋')}{loading ? ' …' : ''}</h4>
         {feedback.strengths.map((x, i) => <p key={'s' + i} className="good">✓ {x}</p>)}
         {feedback.improve.map((x, i) => <p key={'i' + i} className="warn">→ {x}</p>)}
-        <blockquote><b>{t('示範說法')}</b>{feedback.betterLine}</blockquote>
+        <blockquote>
+          <b>{t('示範說法')}{feedback.betterFor ? ` · ${t('針對「{part}」', { part: feedback.betterFor })}` : ''}</b>
+          {feedback.betterFix && <span className="rp-fix-was">{t('你說的:')}「{feedback.betterFix}」<br />{t('可以改成:')}</span>}
+          {feedback.betterLine}
+        </blockquote>
       </div>
       {score.regs?.length > 0 && (
         <div className="rp-regs">
@@ -275,5 +283,46 @@ function Result({ score, feedback, aiTag, loading }) {
         </div>
       )}
     </section>
+  )
+}
+
+// 轉人工:合規是一票否決,關鍵字判斷難免誤判,學員可以申請講師覆核。
+// 工作坊裡直接送到講師畫面;線上體驗版記在這台裝置(正式導入時改送公司的培訓或法遵窗口)。
+function AppealBox({ score, appeal }) {
+  const [state, setState] = useState('idle') // idle | form | busy | room | local | error
+  const [reason, setReason] = useState('')
+  const flagLabel = (f) => t(RED_FLAGS.find((r) => r.id === f)?.label || f)
+  async function submit() {
+    setState('busy')
+    const body = { ...appeal, lines: score.flagLines, skill: score.skill, reason: reason.trim() }
+    const id = loadRoomId()
+    let serverId = null
+    if (id?.id) {
+      const r = await roomApi.appeal(id, body)
+      if (r.ok) { pushRoomData(r.data); serverId = r.data.appeals?.[0]?.id || null } else { setState('error'); return }
+    }
+    addTraining('appeals', { ...body, room: id?.code || null, serverId, status: 'pending' })
+    setState(serverId ? 'room' : 'local')
+  }
+  if (state === 'room') return <p className="rp-appeal done">✓ {t('已送給講師覆核。講師判定後,結果會出現在你的工作坊畫面;改判的話,這次的分數會改回 {n} 分。', { n: score.skill + 20 })}</p>
+  if (state === 'local') return <p className="rp-appeal done">✓ {t('已記錄在這台裝置。線上體驗版沒有講師;在工作坊裡,申請會直接送到講師畫面。正式導入時,可以改送到公司的培訓或法遵窗口。')}</p>
+  return (
+    <div className="rp-appeal">
+      {state === 'idle' && <button className="btn small" onClick={() => setState('form')}>🙋 {t('我覺得判錯了,請講師覆核')}</button>}
+      {state !== 'idle' && (
+        <>
+          <p className="small"><b>{t('被判違規的句子')}</b></p>
+          <ul className="small">{score.flagLines.map((l) => <li key={l.turn}>{t('第 {n} 句', { n: l.turn })}:「{l.text}」 → {l.flags.map(flagLabel).join('、')}</li>)}</ul>
+          <label className="small">{t('為什麼你覺得判錯了?(選填,100 字內)')}
+            <textarea rows={2} maxLength={100} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('例如:我是在提醒客戶「不要」解約')} />
+          </label>
+          <div className="rp-actions">
+            <button className="btn primary small" onClick={submit} disabled={state === 'busy'}>{t('送出覆核申請')}</button>
+            <button className="btn small" onClick={() => setState('idle')} disabled={state === 'busy'}>{t('取消')}</button>
+          </div>
+          {state === 'error' && <p className="warn small">{t('送不出去,請確認網路後再試一次。')}</p>}
+        </>
+      )}
+    </div>
   )
 }
