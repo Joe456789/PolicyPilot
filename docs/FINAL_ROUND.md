@@ -2,7 +2,7 @@
 
 這份文件給製作複賽簡報與影片的人(或 AI)看:比初賽多了什麼、簡報怎麼排、影片怎麼拍。
 程式的細節請看 [README](../README.md) 與 docs 裡的其他文件。
-要交給新的 AI 工作階段製作簡報與影片,用 [HANDOFF_PROMPT.md](HANDOFF_PROMPT.md) 的提示詞。
+簡報大綱與影片分鏡(含旁白全文)的定稿在 [DECK_PLAN.md](DECK_PLAN.md);要交給新的 AI 工作階段製作簡報與影片,用 [HANDOFF_PROMPT.md](HANDOFF_PROMPT.md) 的提示詞。
 
 ## 複賽規則(重點)
 - **簡報:** 不超過 30 頁(不含附錄);約 15 頁就很完整。
