@@ -132,6 +132,14 @@ ${(score.regs || []).map((r) => `- ${r.src} (${r.title}): ${r.text}`).join('\n')
 Frequently asked client questions with standard answers retrieved by the system (base answers to client concerns on these; never invent rates, amounts or product names):
 ${(score.qa || []).map((r) => `- Q: ${r.q} A: ${r.a}`).join('\n') || 'none'}
 ${score.focus ? `The example line (betterLine) should demonstrate the "${score.focus}" skill. ` : ''}${score.fix ? `The trainee's line that crossed a compliance red line was: "${score.fix}". betterLine should rewrite it with the same meaning but compliant. ` : ''}${score.ask ? `The client asked "${score.ask}" and the trainee never answered: betterLine should show how to answer that question. ` : ''}
+Also write "AI insights": the rules only look at keywords and cannot judge the points below, which need an understanding of meaning. Pick 2~4 of them and comment on what the trainee actually said:
+- genuine (genuine empathy): is the empathy about what the client said, or a stock phrase; did the advisor dismiss or ignore a worry
+- ownWords (the client's own words): did the advisor reuse the client's own situation (family, income, mortgage, plans) to link the need to the product
+- structure (structured explanation): did the explanation have clear points and lead with the conclusion, or pile up jargon
+- realConcern (the real concern): did the advisor find what really worries the client behind an objection and check it was resolved
+- accuracy (numbers and terms): are the amounts, ratios and terms consistent with the client's situation, with nothing wrong or exaggerated
+- tone (pressure when moving forward): after the client wanted to think it over, did the advisor respect that or keep pushing
+Rules for insights: quote must be copied word for word from the Advisor's lines above (4~25 words), never paraphrased and never from the client; comment says what was good or how to improve (at most 25 words); never mention scores, grades, or adding or deducting points (the rules already set the score); good is true if this was done well, false if it needs work; include both if you can.
 Requirements: specific and friendly, point to which line could be improved and how; when there is a violation, name the matching regulation in improve; never promise returns, never pressure a sale, never name real insurers or products.
-Output JSON: {"strengths": [string, string] (each at most 18 words), "improve": [string, string] (each at most 28 words), "betterLine": string (an example of a better line, 40~70 words)}${DIRECTIVE}`
+Output JSON: {"strengths": [string, string] (each at most 18 words), "improve": [string, string] (each at most 28 words), "betterLine": string (an example of a better line, 40~70 words), "insights": [{"item": string (one of the codes above), "good": boolean, "quote": string, "comment": string}]}${DIRECTIVE}`
 }

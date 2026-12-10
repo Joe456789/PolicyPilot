@@ -6,6 +6,7 @@ import os from 'node:os'
 import { aiStatus, generateJson } from './gemini.js'
 import { systemFor, narratePrompt, directorPrompt, askPrompt, advisorPrompt, stagePrompt, coachPrompt, banterPrompt, roleplayPrompt, roleplayReviewPrompt } from './prompts.js'
 import { lookupGlossary } from '../src/game/glossary.js'
+import { cleanInsights } from '../src/game/insights.js'
 import { normLang, strFor } from './lang.js'
 import { createRoom, joinRoom, readRoom, postSnap, postLearner, postCheckpoint, postAppeal, hostAction } from './rooms.js'
 import { mockNarrate, mockDirector, mockAsk, mockAdvisor, mockStage, mockCoach, mockBanter, mockRoleplay, mockRoleplayReview } from './mock.js'
@@ -161,9 +162,11 @@ app.post('/api/roleplay', (req, res) => {
     return handle(
       res,
       async () => {
-        const out = await generateJson({ system: systemFor(lang), prompt: roleplayReviewPrompt({ client, history, score, lang }), maxTokens: 700, temperature: 0.6 })
+        const out = await generateJson({ system: systemFor(lang), prompt: roleplayReviewPrompt({ client, history, score, lang }), maxTokens: 1100, temperature: 0.6 })
         if (!out?.betterLine) throw Object.assign(new Error('bad review shape'), { code: 'bad_shape' })
-        return { strengths: (out.strengths || []).slice(0, 2).map((x) => S(x, 60)), improve: (out.improve || []).slice(0, 2).map((x) => S(x, 90)), betterLine: S(out.betterLine, 200) }
+        // AI 評語:只留引用原句真的出現在理專說的話裡、沒有分數的評語(分數由規則決定,AI 不能改)
+        const insights = cleanInsights(out.insights, history.filter((m) => m.role === 'advisor').map((m) => m.text), S)
+        return { strengths: (out.strengths || []).slice(0, 2).map((x) => S(x, 60)), improve: (out.improve || []).slice(0, 2).map((x) => S(x, 90)), betterLine: S(out.betterLine, 200), insights }
       },
       () => mockRoleplayReview(score, lang),
     )

@@ -1,3 +1,4 @@
+import { INSIGHT_ITEMS } from '../../src/game/insights.js'
 // 所有給 Gemini 的提示詞集中在這裡,方便調整與寫進企劃書「應用技術說明」。
 // AI 的角色:劇情改寫、人生階段分析、學習回饋。不產生角色、不決定任何數字。
 export const SYSTEM = `你是「保險大富翁」遊戲的劇情編劇與理財教練,面向台灣的保險理專與通路夥伴做教育訓練。
@@ -131,6 +132,9 @@ ${(score.regs || []).map((r) => `- ${r.src}(${r.title}):${r.text}`).join('\n') |
 系統檢索到的客戶常問問題與標準答案(回答客戶疑慮時以這些為依據,不可自己編造費率、金額或商品名稱):
 ${(score.qa || []).map((r) => `- 問:${r.q} 答:${r.a}`).join('\n') || '無'}
 ${score.focus ? `示範說法(betterLine)要針對「${score.focus}」這一項示範。` : ''}${score.fix ? `學員踩到合規紅線的那一句是「${score.fix}」:betterLine 請改寫成同一個意思、但合規的說法。` : ''}${score.ask ? `客戶問了「${score.ask}」但學員沒有回應:betterLine 請示範怎麼回答這個問題。` : ''}
+另外請寫「AI 評語」(insights):規則只看關鍵字,判斷不了下面這些要理解語意的地方。從中挑 2~4 項,針對學員實際說的話給評語:
+${INSIGHT_ITEMS.map((x) => `- ${x.id}(${x.label}):${x.look}`).join('\n')}
+AI 評語的規則:quote 必須從上面「理專」說的話裡逐字複製一段(4~40 字),不可改寫、不可引用客戶的話;comment 說明好在哪或可以怎麼改(40 字內);不可出現分數、等第,也不可說要加分或扣分(分數已由規則決定);good 表示這一點做得好(true)或需要加強(false),盡量好壞都有。
 要求:具體、友善,指出哪一句可以怎麼改;有違規時,在 improve 裡點出對應的法規名稱;不可保證收益、不可施壓成交、不可推薦真實存在的保險公司或商品名稱。
-輸出 JSON:{"strengths": [string, string](各 30 字內), "improve": [string, string](各 45 字內), "betterLine": string(示範一句更好的說法,60~100 字)}`
+輸出 JSON:{"strengths": [string, string](各 30 字內), "improve": [string, string](各 45 字內), "betterLine": string(示範一句更好的說法,60~100 字), "insights": [{"item": string(上面的英文代號), "good": boolean, "quote": string, "comment": string}]}`
 }

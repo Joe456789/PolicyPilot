@@ -2,6 +2,7 @@ import { voiceProfile, pickVoice } from './voice.js'
 import { useEffect, useRef, useState } from 'react'
 import { CLIENT_LIST, clientFromGame, newSession, clientTurn, scoreSession, offlineFeedback, MAX_TURNS, RED_FLAGS } from '../game/roleplay.js'
 import { POC_SCENARIOS } from '../game/clients.js'
+import { cleanInsights, insightLabel, INSIGHT_ITEMS } from '../game/insights.js'
 import { addTraining, loadTraining } from '../training.js'
 import { roomApi, loadRoomId, pushRoomData } from '../room.js'
 import { recommendNext } from '../game/adaptive.js'
@@ -170,7 +171,11 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored, appealCtx }
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
       ...r, loading: false, ai: !!out,
-      feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine, betterFor: r.feedback.betterFor, betterFix: r.feedback.betterFix, betterAsk: r.feedback.betterAsk } : r.feedback,
+      feedback: out ? {
+        strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine, betterFor: r.feedback.betterFor, betterFix: r.feedback.betterFix, betterAsk: r.feedback.betterAsk,
+        // 瀏覽器再檢查一次:引用的原句要真的是這次對話裡理專說的話
+        insights: cleanInsights(out.insights, session.msgs.filter((m) => m.role === 'advisor').map((m) => m.text)),
+      } : r.feedback,
     }))
   }
 
@@ -274,6 +279,7 @@ function Result({ score, feedback, aiTag, loading, appeal }) {
           {feedback.betterLine}
         </blockquote>
       </div>
+      <Insights items={feedback.insights} aiTag={aiTag} loading={loading} />
       {score.regs?.length > 0 && (
         <div className="rp-regs">
           <h4>📚 {t('相關法規(系統檢索)')}</h4>
@@ -293,6 +299,35 @@ function Result({ score, feedback, aiTag, loading, appeal }) {
         </div>
       )}
     </section>
+  )
+}
+
+// AI 評語:規則判斷不了、要理解語意的地方(例如有沒有用客戶自己的話),由 AI 引用學員原句寫評語。不影響分數。
+function Insights({ items, aiTag, loading }) {
+  return (
+    <div className="rp-insights">
+      <h4>🤖 {t('AI 評語')} <small>{t('看規則判斷不了的地方,不影響分數')}</small></h4>
+      {loading && <p className="muted small">{t('AI 評語產生中…')}</p>}
+      {!loading && items?.length > 0 && (
+        <ul>
+          {items.map((x) => (
+            <li key={x.item} className={x.good ? 'good' : 'warn'}>
+              <b>{x.good ? '✓' : '→'} {insightLabel(x.item)}</b>
+              <q>{x.quote}</q>
+              <span>{x.comment}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!loading && !items?.length && (
+        <p className="muted small">{aiTag ? t('這次 AI 沒有給出可以對到原句的評語。') : t('連上 AI 後,這裡會有針對語意的評語,例如有沒有用客戶自己的話、同理是不是套話。分數仍由規則計算,AI 評語不影響分數。')}</p>
+      )}
+      <details className="rp-insight-how">
+        <summary>{t('AI 評語看哪些地方?')}</summary>
+        <ul>{INSIGHT_ITEMS.map((x) => <li key={x.id}><b>{t(x.label)}</b>({t(x.poc)}):{t(x.look)}</li>)}</ul>
+        <p className="muted small">{t('每則評語都要引用你說過的原句;系統找不到那句話、或評語裡出現分數,就不會顯示。')}</p>
+      </details>
+    </div>
   )
 }
 
