@@ -165,12 +165,12 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored, appealCtx }
     if (!aiOn) return
     const out = await ai.roleplayReview({
       client: payload(client), history: session.msgs,
-      score: { total: score.total, gated: score.gated, focus: fb0.betterFor, fix: fb0.betterFix, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
+      score: { total: score.total, gated: score.gated, focus: fb0.betterFor, fix: fb0.betterFix, ask: fb0.betterAsk, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
     })
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
       ...r, loading: false, ai: !!out,
-      feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine, betterFor: r.feedback.betterFor, betterFix: r.feedback.betterFix } : r.feedback,
+      feedback: out ? { strengths: out.strengths?.length ? out.strengths : r.feedback.strengths, improve: out.improve?.length ? out.improve : r.feedback.improve, betterLine: out.betterLine || r.feedback.betterLine, betterFor: r.feedback.betterFor, betterFix: r.feedback.betterFix, betterAsk: r.feedback.betterAsk } : r.feedback,
     }))
   }
 
@@ -270,6 +270,7 @@ function Result({ score, feedback, aiTag, loading, appeal }) {
         <blockquote>
           <b>{t('示範說法')}{feedback.betterFor ? ` · ${t('針對「{part}」', { part: feedback.betterFor })}` : ''}</b>
           {feedback.betterFix && <span className="rp-fix-was">{t('你說的:')}「{feedback.betterFix}」<br />{t('可以改成:')}</span>}
+          {feedback.betterAsk && <span className="rp-fix-was">{t('客戶問:')}「{feedback.betterAsk}」<br />{t('可以這樣回答:')}</span>}
           {feedback.betterLine}
         </blockquote>
       </div>

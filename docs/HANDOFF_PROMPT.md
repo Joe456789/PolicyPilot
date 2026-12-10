@@ -27,7 +27,7 @@
 - docs/FINAL_ROUND.md:比初賽進步了什麼(工作坊回饋 → 做了什麼)、建議的 15 頁簡報架構、8 分鐘分鏡。這是主要依據。
 - README.md:產品全貌。
 - docs/ROLEPLAY_DESIGN.md(法巴 POC role play 規格怎麼簡化成我們的對練:情境對照、6 項評分、合規一票否決)。
-- docs/WORKSHOP.md(工作坊版)、docs/BUSINESS.md(商業模式與 AI 成本)、docs/COMPLIANCE.md(合規與資安)、docs/DATA_SOURCES.md(數據來源)、docs/ML.md(自訓練模型與指標)、docs/VIDEO_SCRIPT.md(初賽影片做法與自動錄影、配音工具)。
+- docs/WORKSHOP.md(工作坊版)、docs/BUSINESS.md(商業模式與 AI 成本)、docs/COMPLIANCE.md(合規與資安)、docs/BLINDSPOTS.md(四種人測試與盲點清單)、docs/DATA_SOURCES.md(數據來源)、docs/ML.md(自訓練模型與指標)、docs/VIDEO_SCRIPT.md(初賽影片做法與自動錄影、配音工具)。
 
 ## 故事主軸(林上哲老師的講義)
 全片和簡報都用「一個人的故事」貫穿:情境 → 痛點 → 現在怎麼解 → 我們怎麼解(Why → How → What)→ 會遇到的狀況 → 應對措施。

@@ -13,7 +13,7 @@ import { useArt, sceneArtIds } from '../art.js'
 const STAT = [['health', '健康', '💪'], ['study', '學業', '📚'], ['social', '人緣', '🤝'], ['finance', '財商', '💰']] // i18n-ignore 顯示時用 t(n)
 
 // 成長篇:0 ~ 21 歲。每個階段一張事件卡,像「選擇人生」一樣一路做選擇。
-export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart, roomMode = false, stride = 1, setStride }) {
+export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose, onContinue, onSkip, careerOptions, onPickCareer, length, setLength, opponents, setOpponents, histStart = 0, setHistStart, roomMode = false, stride = 1, setStride }) {
   const [shown, setShown] = useState(false)
   const [journey, setJourney] = useState(null)
   const prevAge = useRef(0)
@@ -38,6 +38,7 @@ export default function PrologueScreen({ life, phase, aiTag, loadingAi, onChoose
           <h1>{life.done ? (life.startAge > 22 ? t('{age} 歲:你的人生起點', { age: life.startAge }) : t('22 歲:踏入社會')) : t('{age} 歲', { age: life.age })}</h1>
         </div>
         <div className="pro-fam">{t(life.family)}</div>
+        {!life.done && onSkip && <button type="button" className="btn small pro-skip" onClick={onSkip}>⏭ {t('跳過成長篇,直接出社會')}</button>}
       </header>
 
       <div className="age-track" role="progressbar" aria-valuenow={life.age} aria-valuemin={0} aria-valuemax={22}>

@@ -152,7 +152,7 @@ app.post('/api/roleplay', (req, res) => {
   if (b.mode === 'review') {
     const sc = b.score || {}
     const score = {
-      total: num(sc.total), gated: !!sc.gated, focus: S(sc.focus, 16), fix: S(sc.fix, 300),
+      total: num(sc.total), gated: !!sc.gated, focus: S(sc.focus, 16), fix: S(sc.fix, 300), ask: S(sc.ask, 120),
       parts: (Array.isArray(sc.parts) ? sc.parts : []).slice(0, 6).map((p) => ({ label: S(p?.label, 16), score: num(p?.score), max: num(p?.max, 25) })),
       notes: (Array.isArray(sc.notes) ? sc.notes : []).slice(0, 8).map((n) => S(n, 120)),
       regs: (Array.isArray(sc.regs) ? sc.regs : []).slice(0, 4).map((r) => ({ src: S(r?.src, 60), title: S(r?.title, 30), text: S(r?.text, 160) })),

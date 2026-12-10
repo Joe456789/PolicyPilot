@@ -52,7 +52,9 @@ export default function SettingsLayer() {
     const onSources = () => setSources(true)
     window.addEventListener('pp-codex', onCodex)
     window.addEventListener('pp-sources', onSources)
-    return () => { window.removeEventListener('pp-help', on); window.removeEventListener('pp-codex', onCodex); window.removeEventListener('pp-sources', onSources) }
+    const onSettings = () => setOpen(true)
+    window.addEventListener('pp-settings', onSettings)
+    return () => { window.removeEventListener('pp-help', on); window.removeEventListener('pp-codex', onCodex); window.removeEventListener('pp-sources', onSources); window.removeEventListener('pp-settings', onSettings) }
   }, [])
   useEffect(() => {
     if (!open) return undefined

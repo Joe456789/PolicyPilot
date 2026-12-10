@@ -239,6 +239,12 @@ function GameApp() {
     else if (lines.some((l) => l.kind === 'out' && l.amount < -50000)) sfx.bad()
     else sfx.coin()
   }
+  // 第一次用的人測試:從出生開始要點約 36 下才到棋盤。中途可以跳過,保留目前為止的選擇
+  function onLifeSkip() {
+    sfx.click()
+    setLife((l) => ({ ...skipLife(l, 22), stats: l.stats, major: l.major || 'biz', edu: l.edu || skipLife(l, 22).edu, log: l.log }))
+    setLifeAi(null)
+  }
   function onLifeContinue() {
     const nl = advanceLife(life)
     setLife(nl)
@@ -861,6 +867,7 @@ function GameApp() {
         loadingAi={lifeLoading}
         onChoose={onLifeChoose}
         onContinue={onLifeContinue}
+        onSkip={onLifeSkip}
         careerOptions={life.done ? careerOptions(life) : []}
         onPickCareer={onPickCareer}
         length={length}
@@ -1032,7 +1039,7 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
         {hero && <img className="title-hero" src={hero} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
         <div className="title-badge">{t('Cardif InsurHack 2026 · 題目 1-1')}</div>
         <h1>{t('保險大富翁')}</h1>
-        <p className="title-sub">{t('財務人生模擬遊戲 · Financial Life Simulator')}</p>
+        <p className="title-sub">{t('理專與通路夥伴的財務人生訓練遊戲')}</p>
         {save && (
           <div className="resume-box">
             <button className="btn primary huge" onClick={onResume}>▶ {t('繼續上次的人生')}</button>
@@ -1079,6 +1086,8 @@ function Title({ aiInfo, onStart, onRecords, save, onResume, onDemo, onWorkshop,
           <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-help'))}>📖 {t('玩法說明')}</button>
           <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-codex'))}>📚 {t('觀念圖鑑')}</button>
           <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-sources'))}>🔎 {t('資料來源與計算方式')}</button>
+          {/* 長輩測試:瀏覽器的字體設定對這個遊戲沒有作用,要從遊戲的設定調「介面大小」 */}
+          <button className="btn ghost" onClick={() => window.dispatchEvent(new Event('pp-settings'))}>🔠 {t('字太小?調大')}</button>
         </div>
         <div className={`ai-pill ${aiInfo.ai ? '' : 'dim'}`}>{aiInfo.ai ? t('✨ AI 編劇與教練已連線') : t('離線備援模式(使用內建題庫)')}</div>
       </div>

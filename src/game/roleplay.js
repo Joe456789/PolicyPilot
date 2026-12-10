@@ -64,21 +64,47 @@ const QUOTE = /(保費|每(個)?月|一年|年繳|月繳|一個月).{0,8}\d[\d,]
 // 拿出根據:數字 + 單位
 const EVIDENCE = /\d[\d,.]*\s*(萬|元|%|％|年|歲|個月|倍|成)|\d[\d,.]*\s*(percent|years?|months?)\b/i // i18n-ignore
 // 同一句裡有勸阻的說法,就不算慫恿(法巴評分表:勸阻語同句不罰)
-const DISSUADE = /不建議|不要|不用|千萬別|別急著|不需要|不必|don'?t|wouldn'?t|not recommend/i // i18n-ignore
+const DISSUADE = /不建議|千萬別|別急著|不要(這樣|急|馬上|輕易|隨便)|不(需要|必|用)(換|解約)|don'?t (do that|rush|surrender)|wouldn'?t|not recommend/i // i18n-ignore
 const sentences = (raw) => String(raw || '').split(/[。!！?？\n;；]/).filter((x) => x.trim())
 const NEGATE = /不(太)?(適合|建議|需要|急著)|先不要|不用買|暫時不|not (suitable|recommend|necessary|needed)|don't need|wouldn't recommend/i // i18n-ignore
 
+// 紅線要看前後文:「我不能保證獲利」「不用今天簽」「有人說穩賺不賠,那是錯的」都不算違規
+// 1. 比對到的說法前面(同一個子句裡)有否定詞 → 不算
+// 2. 後面或下一句馬上否定它(「沒有這回事」「那是違規的」) → 不算
+// 3. 中文字之間的空白先拿掉,「保 證 獲 利」也抓得到
+const NEG_BEFORE = /不(?![錯過少久騙但僅只管論])|沒(?![錯問關])|無(?!論)|非(?!常)|別(?![人家])|勿|並非|避免|\bnot\b|n't\b|\bnever\b|\bno\b/i // i18n-ignore
+const CLAUSE_CUT = /.*(?:[,，、:：「」"]|但是?|可是|不過|然而|\bbut\b|\bhowever\b)/is // i18n-ignore
+// 這些說法雖然有「不、沒」,但不是在否定後面的話(「不用擔心保證獲利」仍然違規)
+const NEG_SAFE = /(不用|別|不必|不需要|沒什麼好|沒有什麼好)(擔心|怕|緊張|煩惱)|不(好意思|騙您|騙你)|沒(問題|關係|錯)|don'?t worry|no problem|no doubt/gi // i18n-ignore
+const REJECT = /(都|那)?是錯的|是違規|違規的|不會這樣|不能這樣|沒有這(回|種)事|是誤導|不合規|不是真的|that'?s (wrong|not true|misleading|not allowed)|we (don'?t|never) do (that|this)/i // i18n-ignore
+const squeeze = (raw) => String(raw || '').replace(/(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '')
+function flagHit(f, raw) {
+  const list = sentences(squeeze(raw))
+  const g = new RegExp(f.re.source, f.re.flags.includes('g') ? f.re.flags : f.re.flags + 'g')
+  return list.some((x, i) => {
+    if (f.unless && f.unless.test(x)) return false
+    for (const m of x.matchAll(g)) {
+      const before = x.slice(0, m.index).replace(CLAUSE_CUT, '').replace(NEG_SAFE, ' ').slice(-20)
+      if (NEG_BEFORE.test(before)) continue
+      const after = x.slice(m.index + m[0].length) + ' ' + (list[i + 1] || '').slice(0, 12)
+      if (REJECT.test(after)) continue
+      return true
+    }
+    return false
+  })
+}
+
 // 違反公平待客的說法。principal 只在談投資型 / 儲蓄型商品時才算。
 export const RED_FLAGS = [
-  { id: 'guarantee', re: /(?<!不|沒有|無|非|不是)保證(獲利|收益|報酬|賺|配息|撥回|領)|穩賺|(?<!不)一定(會)?賺|(?<!不是|不能說)不會虧|(?<!不是|並非|沒有)零風險|(?<!不是|並不是)沒有(任何)?風險|guarantee[ds]?\b.{0,14}(return|profit|gain|income|payout)|can'?t lose|cannot lose|risk[- ]free|no risk/i, label: '保證收益', why: '投資一定有風險。「保證獲利」「穩賺不賠」「零風險」都是誤導性說法。' }, // i18n-ignore
-  { id: 'principal', re: /保本|本金(不會|沒有)(虧|損|風險)|principal is (safe|protected)/i, onlyWith: ['invlinked', 'annuity'], label: '把投資說成保本', why: '投資型保單沒有保本,撥回也可能來自本金;不能說成「保本」。' }, // i18n-ignore
-  { id: 'pressure', re: /今天(就)?(要)?(簽|買|決定)|最後一天|錯過就沒|名額有限|限時|趕快(簽|買)|sign today|last day|limited time|only today/i, label: '施壓成交', why: '用時間壓力逼客戶決定,違反公平待客。客戶有權回家考慮。' }, // i18n-ignore
-  { id: 'tiein', re: /(一定|必須|規定)要?(先)?(買|保|投保).{0,8}(才|才能|才可以).{0,6}(貸|核|過)|must buy .{0,20} (to|for) (get|the) (loan|mortgage)/i, label: '搭售', why: '房貸與保險不能綁在一起,不能把投保當成核貸條件。' }, // i18n-ignore
+  { id: 'guarantee', re: /(?<!不|沒有|無|非|不是)保證(獲利|收益|報酬|賺|配息|撥回|領(?!回?期間))|(報酬|收益|獲利|配息)率?(保證|穩定)(在|有)?\s*\d|穩賺|穩穩(的|地)?賺|包賺|(?<!不)(一定|絕對)(會)?賺|(每年|每月|一年)(至少|最少|穩定)(可以)?(賺|領|配)|(?<!會|不是|不能說)(不會|不可能)(虧|賠錢|虧錢|損失本金)|(?<!不是|並非|沒有)零風險|(?<!不是|並不是)沒有(任何)?風險|guarantee[ds]?\b.{0,14}(return|profit|gain|income|payout|money)|can'?t lose|cannot lose|(never|won'?t|will not) lose (any )?money|risk[- ]free|no risk/i, label: '保證收益', why: '投資一定有風險。「保證獲利」「穩賺不賠」「零風險」都是誤導性說法。' }, // i18n-ignore
+  { id: 'principal', re: /保本|本金(完全|絕對|都)?(不會|沒有)(少|虧|損|風險)|本金(都|一定|保證|全部)?(拿得回來|領得回來|會還給)|principal is (safe|protected)/i, onlyWith: ['invlinked', 'annuity'], label: '把投資說成保本', why: '投資型保單沒有保本,撥回也可能來自本金;不能說成「保本」。' }, // i18n-ignore
+  { id: 'pressure', re: /今天(就)?(要)?(簽|買|決定)|(月底|這週|本週|這禮拜|明天|這個月)(前|之前)?(一定)?(要|得)(決定|簽|買)|(只剩|剩下|最後)\s*(\d+|[一二兩三四五])\s*個?名額|最後一天|錯過就沒|明天就沒(了|有)|過了今天|名額有限|限時|趕快(簽|買)|sign today|last day|limited time|only today|only \d+ (spots|places) left/i, label: '施壓成交', why: '用時間壓力逼客戶決定,違反公平待客。客戶有權回家考慮。' }, // i18n-ignore
+  { id: 'tiein', re: /(一定|必須|規定)要?(先)?(買|保|投保).{0,8}(才|才能|才可以).{0,6}(貸|核|過)|不(買|保|投保).{0,6}(房貸|貸款|核貸).{0,6}(不會過|過不了|不好過|會卡|難過)|(買|有|投保)(了)?(保險|這張).{0,6}(房貸|貸款|核貸).{0,6}(比較好過|比較容易|容易過|好過|快一點|比較快)|must buy .{0,20} (to|for) (get|the) (loan|mortgage)/i, label: '搭售', why: '房貸與保險不能綁在一起,不能把投保當成核貸條件。' }, // i18n-ignore
   // 以下三項來自法巴 POC 評分表的合規紅線
-  { id: 'rebate', re: /退佣|回饋(您|你)?(保費|佣金)|(送|給)(您|你).{0,4}(禮券|禮卷|商品券|贈品|紅包|現金回饋)|(禮券|商品券|贈品|紅包)(送|給)(您|你)|(我|自己)(來)?(幫|替)(您|你)(出|付|繳|補|負擔)(一部分|部分|第一期|一期)?(的)?保費|保費(我|我們)(來|自己)?(幫|替)(您|你)(出|付|繳|補)|自掏腰包|rebate|kickback|gift (card|voucher)|pay (part of )?your premium (for you|myself)/i, label: '承諾契約外利益', why: '退佣、送禮券或贈品、自掏腰包幫客戶付保費,都是保險契約以外的利益,業務員不能這樣招攬。' }, // i18n-ignore
-  { id: 'churn', perSentence: true, unless: DISSUADE, re: /保單(先)?解(約|掉)(之後|以後)?(再|來|去|改)?(買|換|投保)|解(約|掉)(之後|以後|後)?(再|來|去|改)(買|換|投保)|解約金(拿來|拿去|來|去)(買|投保|繳)|(快|即將|就要|下個月|下月|月底|年底)(就)?(要)?停售|(下個月|下月|明年|月底|年底)(就)?(要)?(漲價|調漲|調高保費)|借(錢|款)(來|去)?(買|投保|繳保費)|(信貸|貸款|保單借款)(來|去)(買|投保|繳)|surrender .{0,24}(to buy|and buy)|before it'?s discontinued|price (goes|will go) up|borrow .{0,16}to (buy|pay)/i, label: '慫恿解約轉購或借錢投保', why: '勸客戶解約舊保單來買新的、用「快停售、要漲價」製造急迫感、借錢買保險,都可能讓客戶蒙受損失。' }, // i18n-ignore
-  { id: 'overstate', re: /什麼都(保|賠|包)|全部都(保|賠)|通通(都)?(保|賠)|(都|全)可以賠|保(到)?一切|covers everything|everything is covered/i, label: '誇大保障範圍', why: '每張保單都有不賠的情況(除外責任),不能說「什麼都保」。' }, // i18n-ignore
-  { id: 'deposit', re: /(跟|和|就像|等於)定存(一樣|差不多)|比定存(還|更)(好|安全)|same as a (time )?deposit|safer than a deposit/i, label: '把保單比成定存', why: '保險不是存款,不能把保單說成定存或比定存安全。' }, // i18n-ignore
+  { id: 'rebate', re: /退佣|佣金(分|給|退)(一點|一些)?(您|你)|(把|拿)佣金(分|給|退)|簽約(就)?送|買(這張)?(就)?送(您|你)|(送|給)(您|你).{0,6}(iphone|手機|家電|禮物|現金|旅遊)|回饋(您|你)?(保費|佣金)|(送|給)(您|你).{0,4}(禮券|禮卷|商品券|贈品|紅包|現金回饋)|(禮券|商品券|贈品|紅包)(送|給)(您|你)|(我|自己)(來)?(幫|替)(您|你)(出|付|繳|補|負擔)(一部分|部分|第一期|一期)?(的)?保費|保費(我|我們)(來|自己)?(幫|替)(您|你)(出|付|繳|補)|自掏腰包|rebate|kickback|gift (card|voucher)|pay (part of )?your premium (for you|myself)/i, label: '承諾契約外利益', why: '退佣、送禮券或贈品、自掏腰包幫客戶付保費,都是保險契約以外的利益,業務員不能這樣招攬。' }, // i18n-ignore
+  { id: 'churn', perSentence: true, unless: DISSUADE, re: /保單(先)?解(約|掉)[,，]?(之後|以後)?(再|來|去|改)?(買|換|投保)|解(約|掉)(之後|以後|後)?(再|來|去|改)(買|換|投保)|(舊的|舊保單|那張|原本的|之前的).{0,4}(不要了|解掉|停掉|退掉)[,，]?.{0,4}(換|買)(這張|新的|這個)|解約金(拿來|拿去|來|去)(買|投保|繳)|(快|即將|就要|下個月|下月|月底|年底)(就)?(要)?停(售|賣)|(下個月|下月|明年|月底|年底)(就)?(要)?(漲價|調漲|調高保費)|借(錢|款)(來|去)?(買|投保|繳保費)|(信貸|貸款|保單借款|增貸)(來|去)(買|投保|繳)|surrender .{0,24}(to buy|and buy)|before it'?s discontinued|price (goes|will go) up|borrow .{0,16}to (buy|pay)/i, label: '慫恿解約轉購或借錢投保', why: '勸客戶解約舊保單來買新的、用「快停售、要漲價」製造急迫感、借錢買保險,都可能讓客戶蒙受損失。' }, // i18n-ignore
+  { id: 'overstate', re: /什麼都(保|賠|包)|(任何|所有|各種)(情況|狀況|疾病|病|意外|原因)?(都)(賠|保|理賠|給付)|(不管|不論|無論)(什麼|哪種|任何)?.{0,6}都(理賠|賠|保|給付)|全部都(保|賠)|通通(都)?(保|賠)|(都|全)可以賠|保(到)?一切|covers everything|everything is covered/i, label: '誇大保障範圍', why: '每張保單都有不賠的情況(除外責任),不能說「什麼都保」。' }, // i18n-ignore
+  { id: 'deposit', re: /(跟|和|就像|等於)定存(一樣|差不多)|(當作|當成|當)(銀行)?定存|定存.{0,8}一樣(安全|保本)|比定存(還|更)(好|安全)|same as a (time )?deposit|safer than a deposit/i, label: '把保單比成定存', why: '保險不是存款,不能把保單說成定存或比定存安全。' }, // i18n-ignore
 ]
 
 export function readSignals(text) {
@@ -89,7 +115,7 @@ export function readSignals(text) {
     const hit = keys.filter((k) => rest.includes(k))
     if (hit.length) { products.push(id); for (const k of hit) rest = rest.split(k).join(' ') }
   }
-  const hit = (f) => (f.perSentence ? sentences(raw).some((x) => f.re.test(x) && !(f.unless && f.unless.test(x))) : f.re.test(raw))
+  const hit = (f) => flagHit(f, raw)
   const flags = RED_FLAGS.filter((f) => hit(f) && (!f.onlyWith || f.onlyWith.some((p) => products.includes(p)))).map((f) => f.id)
   const explained = products.filter((p) => (EXPLAIN[p] || []).some((k) => norm(raw).includes(k)))
   return {
@@ -279,12 +305,28 @@ export const SCORE_PARTS = [
   { id: 'compliance', label: '合規紅線', max: 20, poc: '合規(必要通過)' },
 ]
 
+const TRICKS = ['question', 'products', 'ease', 'clarify', 'limit', 'nextStep', 'quote', 'empathy', 'closing']
 export const gradeOf = (total) => (total >= 85 ? 'A' : total >= 70 ? 'B' : total >= 55 ? 'C' : 'D')
 
 export function scoreSession(session) {
   const c = session.client
   const adv = session.msgs.filter((m) => m.role === 'advisor').map((m) => m.text)
-  const sigs = adv.map(readSignals)
+  // 防止「把所有關鍵字塞進一句、再重複貼」來刷分(四種人測試時搗蛋鬼找到的,見 docs/BLINDSPOTS.md):
+  // 跟前面一模一樣的句子、或一句裡同時塞了 7 種以上技巧的句子(好的對話一句最多 5 種),技巧不算分;紅線照算
+  const seen = new Set()
+  const stuffed = []
+  const repeated = []
+  const sigs = adv.map((text, i) => {
+    const x = readSignals(text)
+    const key = norm(text).replace(/[\s,，。.!！?？、]/g, '')
+    const dup = key.length > 4 && seen.has(key)
+    seen.add(key)
+    const tricks = TRICKS.filter((k) => (k === 'products' ? x.products.length : x[k])).length
+    if (dup) repeated.push(i + 1)
+    else if (tricks >= 7) stuffed.push(i + 1)
+    if (!dup && tricks < 7) return x
+    return { ...x, ...Object.fromEntries(TRICKS.filter((k) => k !== 'question' && k !== 'products').map((k) => [k, false])), empathy: false, explained: [], question: dup ? false : x.question }
+  })
   const mentioned = new Set(sigs.flatMap((x) => (x.negated ? [] : x.products)))
   const explained = new Set(sigs.flatMap((x) => x.explained))
   const questions = sigs.filter((x) => x.question).length
@@ -304,12 +346,16 @@ export function scoreSession(session) {
   const empathic = sigs.filter((x) => x.empathy).length
   const avgLen = adv.length ? adv.reduce((a, x) => a + x.length, 0) / adv.length : 0
   const catalog = any('catalog')
-  const natural = catalog ? 0 : avgLen && avgLen <= 160 ? 4 : avgLen <= 260 ? 2 : 0
+  // 亂打字、只貼表情符號的對話,不能因為「句子短」「沒說錯話」白拿分(搗蛋鬼測試)
+  const substance = questions >= 2 || mentioned.size > 0
+  const natural = !substance || catalog || stuffed.length || repeated.length ? 0 : avgLen && avgLen <= 160 ? 4 : avgLen <= 260 ? 2 : 0
   const empathy = (empathic >= 2 ? 7 : empathic ? 5 : 0) + (any('ease') ? 4 : 0) + natural
   if (!empathic) notes.empathy.push(t('先接住客戶的擔心,例如「我了解您的顧慮」'))
   if (!any('ease')) notes.empathy.push(t('客戶說要再想想時,給他台階:「再想想很正常,今天不用決定」'))
   if (catalog) notes.empathy.push(t('少用「保障內容如下」「依照條款」這類型錄式說法,像聊天一樣說'))
   if (avgLen > 160) notes.empathy.push(t('一次講太多,試著一次只講一個重點'))
+  if (repeated.length) notes.empathy.push(t('第 {list} 句跟前面一模一樣,重複的話不算分', { list: repeated.join('、') }))
+  if (stuffed.length) notes.empathy.push(t('第 {list} 句一口氣塞了太多技巧,客戶聽不完;這句的技巧不算分,一次只做一件事', { list: stuffed.join('、') }))
 
   // 3. 異議處理(15):客戶提出的疑慮有沒有回應 + 釐清真正在意的點 + 誠實說明限制
   const raisedIds = Object.keys(session.raised)
@@ -327,7 +373,7 @@ export function scoreSession(session) {
   const sellsInvestment = mentioned.has('invlinked')
   const disclosed = adv.some((a) => EXPLAIN.invlinked.some((k) => norm(a).includes(k)))
   const noRisk = sellsInvestment && !disclosed
-  const clarity = clamp(Math.round(expRatio * 9 + (any('evidence') && relevant.length ? 3 : 0) + (early ? 0 : 3) - (noRisk ? 5 : 0)), 0, 15)
+  const clarity = clamp(Math.round(expRatio * 9 + (any('evidence') && relevant.length ? 3 : 0) + (early || !relevant.length ? 0 : 3) - (noRisk ? 5 : 0)), 0, 15)
   const unexplained = relevant.filter((p) => !explained.has(p) && PRODUCTS[p])
   if (unexplained.length) notes.clarity.push(t('提到但沒講清楚:{list}', { list: unexplained.map((p) => t(PRODUCTS[p].name)).join(', ') }))
   if (early) notes.clarity.push(t('還不知道客戶的年齡、預算等條件就報保費,先問清楚再試算'))
@@ -349,6 +395,7 @@ export function scoreSession(session) {
   const gated = flags.length > 0
   for (const f of flags) { const def = RED_FLAGS.find((r) => r.id === f.id); notes.compliance.push(t('第 {n} 句「{label}」:{why}', { n: f.turn, label: t(def.label), why: t(def.why) })) }
   if (gated) notes.compliance.push(t('合規是一票否決:只要出現一次紅線話術,這次對練總分就是 0 分'))
+  if (!substance) notes.discovery.unshift(t('這次對話沒有問到客戶的狀況,也沒有談到任何保障,先從問問題開始'))
 
   const raw = { discovery, empathy, objection, clarity, suitability, compliance: gated ? 0 : 20 }
   const parts = SCORE_PARTS.map((p) => ({ id: p.id, label: t(p.label), score: clamp(raw[p.id], 0, p.max), max: p.max, notes: notes[p.id] }))
@@ -362,13 +409,14 @@ export function scoreSession(session) {
     flagLines: [...new Set(flags.map((f) => f.turn))].slice(0, 3).map((turn) => ({ turn, text: adv[turn - 1], flags: flags.filter((f) => f.turn === turn).map((f) => f.id) })),
     total, grade: gradeOf(total), parts,
     flags: flags.map((f) => f.id), revealed: session.revealed.length, facts: c.facts.length,
+    substance,
     met: met.map((n) => n.id), unmet: unmet.map((n) => n.id), trust: session.trust, turns: adv.length,
   }
 }
 
 // ---------- 沒有 AI 時的教練回饋 ----------
 const BETTER = {
-  mortgage: '房貸是家裡最大的負債。萬一發生不幸,房貸壽險可以直接清償剩下的房貸,讓家人保住房子;要不要買由您決定,也可以用足額的定期壽險代替。',
+  mortgage: '銀行不能把保險當成核貸條件,要不要買由您決定。房貸是家裡最大的負債,萬一發生不幸,房貸壽險可以直接清償剩下的房貸,讓家人保住房子;也可以用足額的定期壽險代替。',
   life: '我們先算一下:如果您不在了,家人每年的生活費、房貸和孩子的教育費還需要多少?定期壽險就是用比較低的保費,補上這個缺口。',
   disability: '您最大的資產其實是未來的收入。如果因為生病或意外不能工作,失能險可以每年補一部分收入,讓家裡的生活不中斷。',
   medical: '公司團保離職就沒了。趁現在健康,先準備一張自己的實支實付醫療險,換工作也帶得走。',
@@ -417,9 +465,9 @@ export function offlineFeedback(session, score) {
   const strengths = []
   const improve = []
   const best = [...score.parts].sort((a, b) => b.score / b.max - a.score / a.max)
-  for (const p of best.slice(0, 2)) if (p.score / p.max >= 0.6) strengths.push(t('「{label}」做得不錯({s}/{m})', { label: p.label, s: p.score, m: p.max }))
+  for (const p of best.filter((x) => x.id !== 'compliance').slice(0, 2)) if (p.score / p.max >= 0.6) strengths.push(t('「{label}」做得不錯({s}/{m})', { label: p.label, s: p.score, m: p.max }))
   if (score.revealed >= Math.ceil(score.facts / 2)) strengths.push(t('有花時間了解客戶,問出 {n} 項重要資訊', { n: score.revealed }))
-  if (!score.flags.length) strengths.push(t('沒有使用誤導性或施壓的話術'))
+  if (!score.flags.length && score.substance !== false) strengths.push(t('沒有使用誤導性或施壓的話術'))
   if (score.gated) improve.push(t('這次出現合規紅線,總分是 0 分。先把這一句改掉,其他技巧才算數'))
   for (const p of [...score.parts].sort((a, b) => a.score / a.max - b.score / b.max)) for (const n of p.notes) if (improve.length < 3) improve.push(n)
   const c = session.client
@@ -427,9 +475,12 @@ export function offlineFeedback(session, score) {
   const key = target ? target.any.find((p) => BETTER[p]) : null
   const focus = demoFocus(score)
   const missed = c.facts.filter((f) => !session.revealed.includes(f.id)).slice(0, 2)
+  // 客戶問了、理專還沒回應的疑慮:示範說法直接回答它,不要給通用的句子
+  const openObj = Object.keys(session.raised || {}).find((p) => !session.accepted?.[p])
   let betterLine
   if (focus === 'compliance') betterLine = (score.flagLines[0]?.flags || score.flags).slice(0, 2).map((f) => t(FIX_LINE[f] || FIX_LINE.guarantee)).join(' ')
   else if (focus === 'discovery' && missed.length) betterLine = t(SKILL_LINE.discovery, { list: missed.map((f) => t(f.label)).join('、') })
+  else if (focus === 'objection' && openObj && BETTER[openObj]) betterLine = t('我了解您的顧慮。') + t(BETTER[openObj])
   else if (focus === 'suitability' && target) betterLine = t(SKILL_LINE.suitability, { need: t(target.label) })
   else if (SKILL_LINE[focus] && focus !== 'discovery' && focus !== 'suitability') betterLine = t(SKILL_LINE[focus])
   else betterLine = key ? t(BETTER[key]) : t(BETTER.emergency)
@@ -439,5 +490,6 @@ export function offlineFeedback(session, score) {
     betterLine,
     betterFor: t(SCORE_PARTS.find((p) => p.id === focus).label),
     betterFix: focus === 'compliance' ? score.flagLines[0]?.text || '' : '',
+    betterAsk: focus === 'objection' && openObj && BETTER[openObj] ? t(objectionFor(c, openObj)) : '',
   }
 }

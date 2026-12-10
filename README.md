@@ -7,7 +7,7 @@ Cardif InsurHack 2026 · 題目 1-1。以**大富翁**為主體:擲骰、走格�
 - **🎲 線上體驗版(給一般大眾):** 創造自己的人生、許一個願望，開局前決定每次擲骰走幾年(1~5 年,擲一次骰就直接走完這幾年);每張保單都有「看懂這張保單」的白話說明與理賠試算。不需要登入、不收集個資，可以放在官網。
 - **🏫 工作坊版(講師 + 學員):** 講師開房拿 5 碼邀請碼，講師畫面有臨時 QR code(宣布結束就失效)讓學員掃描加入;學員分成「玩家」與「理專」;玩家走到第 10、20 年時暫停，同組理專和「用玩家真實狀況扮演的 AI 客戶」對練，分數回到玩家與講師的班級後台。學員姓名一律遮罩。使用方式見 [docs/WORKSHOP.md](docs/WORKSHOP.md)。
 
-複賽相較初賽的改進、簡報與影片架構見 [docs/FINAL_ROUND.md](docs/FINAL_ROUND.md);商業模式與成本見 [docs/BUSINESS.md](docs/BUSINESS.md);合規與資安見 [docs/COMPLIANCE.md](docs/COMPLIANCE.md)。
+複賽相較初賽的改進、簡報與影片架構見 [docs/FINAL_ROUND.md](docs/FINAL_ROUND.md);商業模式與成本見 [docs/BUSINESS.md](docs/BUSINESS.md);合規與資安見 [docs/COMPLIANCE.md](docs/COMPLIANCE.md);四種人測試與盲點清單見 [docs/BLINDSPOTS.md](docs/BLINDSPOTS.md)。
 
 ## 訓練中心(給理專與培訓主管)
 標題頁下方的「訓練中心」把遊戲變成一套可以導入的教育訓練:

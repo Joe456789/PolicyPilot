@@ -129,7 +129,7 @@ Score (6 items simplified from the insurer's POC scorecard): ${score.total}/100$
 Rule notes: ${score.notes.join('; ') || 'none'}
 Regulation summaries retrieved by the system (cite only these; never invent article numbers or laws):
 ${(score.regs || []).map((r) => `- ${r.src} (${r.title}): ${r.text}`).join('\n') || 'none'}
-${score.focus ? `The example line (betterLine) should demonstrate the "${score.focus}" skill. ` : ''}${score.fix ? `The trainee's line that crossed a compliance red line was: "${score.fix}". betterLine should rewrite it with the same meaning but compliant. ` : ''}
+${score.focus ? `The example line (betterLine) should demonstrate the "${score.focus}" skill. ` : ''}${score.fix ? `The trainee's line that crossed a compliance red line was: "${score.fix}". betterLine should rewrite it with the same meaning but compliant. ` : ''}${score.ask ? `The client asked "${score.ask}" and the trainee never answered: betterLine should show how to answer that question. ` : ''}
 Requirements: specific and friendly, point to which line could be improved and how; when there is a violation, name the matching regulation in improve; never promise returns, never pressure a sale, never name real insurers or products.
 Output JSON: {"strengths": [string, string] (each at most 18 words), "improve": [string, string] (each at most 28 words), "betterLine": string (an example of a better line, 40~70 words)}${DIRECTIVE}`
 }
