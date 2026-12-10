@@ -188,6 +188,7 @@ export function postAppeal(code, { id, token: tok, appeal } = {}, now = Date.now
     id: crypto.randomBytes(5).toString('hex'), by: m.id, at: now, status: 'pending',
     rid: Math.round(num(a.rid)), client: str(a.client, 12), lines, reason: str(a.reason, 100),
     skill: Math.max(0, Math.min(80, Math.round(num(a.skill)))),
+    pass: num(a.pass, 20) === 0 ? 0 : 20, // 沒有實質內容的對話,改判後合規也不給分
     // 工作坊階段對練:覆核改判後,同步更新那位玩家那一年的對練分數
     ...(player && (player.id === m.id || player.team === m.team) ? { player: player.id, year: Math.round(num(a.year)) } : {}),
   }
@@ -205,11 +206,11 @@ export function hostAction(code, { hostKey, action, appeal, decision } = {}, now
     if (!ap || !['upheld', 'overturned'].includes(decision)) throw Object.assign(new Error('bad review'), { code: 'bad_request' })
     ap.status = decision
     ap.decidedAt = now
-    ap.total = decision === 'overturned' ? ap.skill + 20 : 0
+    ap.total = decision === 'overturned' ? ap.skill + (ap.pass ?? 20) : 0
     const cp = ap.player && room.members.get(ap.player)?.checkpoints?.[ap.year]
     if (cp && cp.state === 'done') {
       cp.total = ap.total
-      if (decision === 'overturned') { cp.flags = []; cp.parts = { ...cp.parts, compliance: 20 }; cp.reviewed = true }
+      if (decision === 'overturned') { cp.flags = []; cp.parts = { ...cp.parts, compliance: ap.pass ?? 20 }; cp.reviewed = true }
     }
     room.touched = now
     return viewRoom(room, { host: true })

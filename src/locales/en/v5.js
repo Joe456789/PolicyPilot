@@ -1179,4 +1179,6 @@ export default {
   "推進時有沒有給壓力": "Pressure when moving forward",
   "締結與下一步 · 明確建議並推進": "Closing & next steps · Recommend clearly and move forward",
   "客戶說要再想想之後,理專是尊重,還是繼續推": "After the client wanted to think it over, did the advisor respect that or keep pushing",
+  "不給分": "No points",
+  "這次沒有實質內容(沒問客戶狀況、也沒談保障),合規分不給:要先好好跟客戶談,才看有沒有踩紅線": "No real conversation this time (no questions about the client, no coverage discussed), so no compliance points: talk with the client first, then compliance is judged on what you said",
 }

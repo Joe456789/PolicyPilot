@@ -449,7 +449,7 @@ function HostAppeals({ id, appeals, reveal }) {
             {a.status === 'pending' ? (
               <div className="ws-acts">
                 <button className="btn small" disabled={busy === a.id} onClick={() => review(a, 'upheld')}>{t('確實違規,維持 0 分')}</button>
-                <button className="btn primary small" disabled={busy === a.id} onClick={() => review(a, 'overturned')}>{t('判錯了,改回 {n} 分', { n: a.skill + 20 })}</button>
+                <button className="btn primary small" disabled={busy === a.id} onClick={() => review(a, 'overturned')}>{t('判錯了,改回 {n} 分', { n: a.skill + (a.pass ?? 20) })}</button>
               </div>
             ) : <p className="small"><b>{a.status === 'overturned' ? '✓ ' + t('已改判為 {n} 分', { n: a.total }) : '✗ ' + t('已維持 0 分')}</b></p>}
           </li>

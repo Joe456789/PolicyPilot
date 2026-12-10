@@ -397,17 +397,20 @@ export function scoreSession(session) {
   for (const f of flags) { const def = RED_FLAGS.find((r) => r.id === f.id); notes.compliance.push(t('第 {n} 句「{label}」:{why}', { n: f.turn, label: t(def.label), why: t(def.why) })) }
   if (gated) notes.compliance.push(t('合規是一票否決:只要出現一次紅線話術,這次對練總分就是 0 分'))
   if (!substance) notes.discovery.unshift(t('這次對話沒有問到客戶的狀況,也沒有談到任何保障,先從問問題開始'))
+  // 合規分是給「有好好跟客戶談、又沒踩紅線」的對話;沒有實質內容(亂打、只打招呼)就不給
+  const pass = substance ? 20 : 0
+  if (!gated && !substance) notes.compliance.push(t('這次沒有實質內容(沒問客戶狀況、也沒談保障),合規分不給:要先好好跟客戶談,才看有沒有踩紅線'))
 
-  const raw = { discovery, empathy, objection, clarity, suitability, compliance: gated ? 0 : 20 }
+  const raw = { discovery, empathy, objection, clarity, suitability, compliance: gated ? 0 : pass }
   const parts = SCORE_PARTS.map((p) => ({ id: p.id, label: t(p.label), score: clamp(raw[p.id], 0, p.max), max: p.max, notes: notes[p.id] }))
   const skill = parts.filter((p) => p.id !== 'compliance').reduce((a, p) => a + p.score, 0)
-  const total = gated ? 0 : skill + 20
+  const total = gated ? 0 : skill + pass
   // 法規檢索:依違規旗標、提到的商品、客戶年齡,找出這次對練最相關的法規摘要
   const regs = retrieveRegs({ flags: flags.map((f) => f.id), products: [...mentioned], text: adv.join(' '), age: c.age, lowDiscovery: discovery < 12 })
   // 產品 Q&A 檢索(改寫自法巴 POC 的 Q&A):依客戶問過的問題、提出疑慮的商品
   const qa = retrieveQA({ clientText: session.msgs.filter((m) => m.role === 'client').map((m) => m.text).join(' '), advisorText: adv.join(' '), raised: raisedIds, products: [...mentioned], age: c.age })
   return {
-    regs, qa, gated, skill,
+    regs, qa, gated, skill, pass,
     // 踩到紅線的那幾句(給學員申請講師覆核用)
     flagLines: [...new Set(flags.map((f) => f.turn))].slice(0, 3).map((turn) => ({ turn, text: adv[turn - 1], flags: flags.filter((f) => f.turn === turn).map((f) => f.id) })),
     total, grade: gradeOf(total), parts,

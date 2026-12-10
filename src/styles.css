@@ -1187,6 +1187,9 @@ body[data-demo="1"] .toast { top: 100px; }
 }
 .train-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 10px 0 4px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: 16px; }
 .train-row b { font-size: 13px; color: var(--muted); margin-right: 4px; }
+/* 長輩測試:訓練中心的按鈕原本 34px 高,手指不好按;至少 42px(WCAG 建議 24px 以上、行動裝置建議 44px 左右) */
+.train-row .btn.small, .rp-next .btn.small { min-height: 42px; padding: 8px 14px; font-size: 14px; }
+.mgr-seg .seg-b { justify-content: center; min-height: 42px; }
 
 /* ---------- 觀念前後測 ---------- */
 .modal.assess { width: min(720px, 100%); }
@@ -1379,6 +1382,7 @@ body[data-demo="1"] .toast { top: 100px; }
 .rp-insights > ul li.warn { border-left-color: #d97706; background: rgba(217, 119, 6, 0.08); }
 .rp-insights q { font-size: 13px; color: var(--muted); quotes: "「" "」"; overflow-wrap: anywhere; }
 .rp-insight-how { margin-top: 6px; font-size: 13px; } .rp-insight-how ul { padding-left: 18px; margin: 4px 0; }
+.rp-insight-how summary { cursor: pointer; padding: 11px 0; }
 .rp-reg b { font-size: 0.9em; }
 .rp-reg p { margin: 2px 0 0; font-size: 0.9em; line-height: 1.5; }
 .rp-actions .btn.rec { background: #fde2e2; border-color: #e07a7a; }

@@ -35,6 +35,11 @@ test('講師覆核(轉人工):學員申請 → 講師只看得到原句與分數
   assert.deepEqual(cp.flags, [])
   assert.equal(cp.parts.compliance, 20)
   assert.equal(readRoom(code, { id: a.id, token: a.token }).appeals[0].status, 'overturned')
+
+  // 沒有實質內容的對話(pass 0):改判後只拿回技巧分,合規仍然不給
+  const v2 = postAppeal(code, { id: o.id, token: o.token, appeal: { client: 'X', skill: 5, pass: 0, lines: [{ turn: 1, text: '保證不會虧', flags: ['guarantee'] }] } })
+  const h2 = hostAction(code, { hostKey, action: 'review', appeal: v2.appeals[0].id, decision: 'overturned' })
+  assert.equal(h2.appeals.find((x) => x.id === v2.appeals[0].id).total, 5)
 })
 
 test('講師覆核:改判結果套用到這台裝置的對練紀錄,主管後台跟著更新;維持判定只標記', () => {

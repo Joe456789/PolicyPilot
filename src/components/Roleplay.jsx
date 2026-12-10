@@ -262,7 +262,7 @@ function Result({ score, feedback, aiTag, loading, appeal }) {
       <ul className="rp-parts">
         {score.parts.map((p) => (
           <li key={p.id}>
-            <div className="rp-part-h"><span>{p.label}</span><b>{p.id === 'compliance' ? (score.gated ? '✗ ' + t('未通過') : '✓ ' + t('通過')) : `${p.score}/${p.max}`}</b></div>
+            <div className="rp-part-h"><span>{p.label}</span><b>{p.id === 'compliance' ? (score.gated ? '✗ ' + t('未通過') : p.score ? '✓ ' + t('通過') : '— ' + t('不給分')) : `${p.score}/${p.max}`}</b></div>
             <i className="rp-bar"><em style={{ width: `${(p.score / p.max) * 100}%` }} /></i>
             {p.notes.map((n, i) => <small key={i}>{n}</small>)}
           </li>
@@ -339,7 +339,7 @@ function AppealBox({ score, appeal }) {
   const flagLabel = (f) => t(RED_FLAGS.find((r) => r.id === f)?.label || f)
   async function submit() {
     setState('busy')
-    const body = { ...appeal, lines: score.flagLines, skill: score.skill, reason: reason.trim() }
+    const body = { ...appeal, lines: score.flagLines, skill: score.skill, pass: score.pass ?? 20, reason: reason.trim() }
     const id = loadRoomId()
     let serverId = null
     if (id?.id) {
@@ -349,7 +349,7 @@ function AppealBox({ score, appeal }) {
     addTraining('appeals', { ...body, room: id?.code || null, serverId, status: 'pending' })
     setState(serverId ? 'room' : 'local')
   }
-  if (state === 'room') return <p className="rp-appeal done">✓ {t('已送給講師覆核。講師判定後,結果會出現在你的工作坊畫面;改判的話,這次的分數會改回 {n} 分。', { n: score.skill + 20 })}</p>
+  if (state === 'room') return <p className="rp-appeal done">✓ {t('已送給講師覆核。講師判定後,結果會出現在你的工作坊畫面;改判的話,這次的分數會改回 {n} 分。', { n: score.skill + (score.pass ?? 20) })}</p>
   if (state === 'local') return <p className="rp-appeal done">✓ {t('已記錄在這台裝置。線上體驗版沒有講師;在工作坊裡,申請會直接送到講師畫面。正式導入時,可以改送到公司的培訓或法遵窗口。')}</p>
   return (
     <div className="rp-appeal">
