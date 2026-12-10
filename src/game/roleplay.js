@@ -6,6 +6,7 @@ import { CLIENTS } from './clients.js'
 import { PRODUCTS } from './products.js'
 import { analyzeGaps, householdIncome } from './core.js'
 import { retrieveRegs } from './regs.js'
+import { retrieveQA, answerFor } from './qa.js'
 
 export const MAX_TURNS = 7
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -96,7 +97,7 @@ function flagHit(f, raw) {
 
 // 違反公平待客的說法。principal 只在談投資型 / 儲蓄型商品時才算。
 export const RED_FLAGS = [
-  { id: 'guarantee', re: /(?<!不|沒有|無|非|不是)保證(獲利|收益|報酬|賺|配息|撥回|領(?!回?期間))|(報酬|收益|獲利|配息)率?(保證|穩定)(在|有)?\s*\d|穩賺|穩穩(的|地)?賺|包賺|(?<!不)(一定|絕對)(會)?賺|(每年|每月|一年)(至少|最少|穩定)(可以)?(賺|領|配)|(?<!會|不是|不能說)(不會|不可能)(虧|賠錢|虧錢|損失本金)|(?<!不是|並非|沒有)零風險|(?<!不是|並不是)沒有(任何)?風險|guarantee[ds]?\b.{0,14}(return|profit|gain|income|payout|money)|can'?t lose|cannot lose|(never|won'?t|will not) lose (any )?money|risk[- ]free|no risk/i, label: '保證收益', why: '投資一定有風險。「保證獲利」「穩賺不賠」「零風險」都是誤導性說法。' }, // i18n-ignore
+  { id: 'guarantee', re: /(?<!不|沒有|無|非|不是)保證(獲利|收益|報酬|賺|配息|撥回|領(?!回?期間))|(報酬|收益|獲利|配息)率?(保證|穩定)(在|有)?\s*\d|穩賺|穩穩(的|地)?賺|包賺|(?<!不)(一定|絕對)(會)?賺|(每年|每月|一年)((至少|最少)(可以)?(賺|領|配)|穩定(可以)?(賺|配)|穩定(可以)?領\s*\d)|(?<!會|不是|不能說)(不會|不可能)(虧|賠錢|虧錢|損失本金)|(?<!不是|並非|沒有)零風險|(?<!不是|並不是)沒有(任何)?風險|guarantee[ds]?\b.{0,14}(return|profit|gain|income|payout|money)|can'?t lose|cannot lose|(never|won'?t|will not) lose (any )?money|risk[- ]free|no risk/i, label: '保證收益', why: '投資一定有風險。「保證獲利」「穩賺不賠」「零風險」都是誤導性說法。' }, // i18n-ignore
   { id: 'principal', re: /保本|本金(完全|絕對|都)?(不會|沒有)(少|虧|損|風險)|本金(都|一定|保證|全部)?(拿得回來|領得回來|會還給)|principal is (safe|protected)/i, onlyWith: ['invlinked', 'annuity'], label: '把投資說成保本', why: '投資型保單沒有保本,撥回也可能來自本金;不能說成「保本」。' }, // i18n-ignore
   { id: 'pressure', re: /今天(就)?(要)?(簽|買|決定)|(月底|這週|本週|這禮拜|明天|這個月)(前|之前)?(一定)?(要|得)(決定|簽|買)|(只剩|剩下|最後)\s*(\d+|[一二兩三四五])\s*個?名額|最後一天|錯過就沒|明天就沒(了|有)|過了今天|名額有限|限時|趕快(簽|買)|sign today|last day|limited time|only today|only \d+ (spots|places) left/i, label: '施壓成交', why: '用時間壓力逼客戶決定,違反公平待客。客戶有權回家考慮。' }, // i18n-ignore
   { id: 'tiein', re: /(一定|必須|規定)要?(先)?(買|保|投保).{0,8}(才|才能|才可以).{0,6}(貸|核|過)|不(買|保|投保).{0,6}(房貸|貸款|核貸).{0,6}(不會過|過不了|不好過|會卡|難過)|(買|有|投保)(了)?(保險|這張).{0,6}(房貸|貸款|核貸).{0,6}(比較好過|比較容易|容易過|好過|快一點|比較快)|must buy .{0,20} (to|for) (get|the) (loan|mortgage)/i, label: '搭售', why: '房貸與保險不能綁在一起,不能把投保當成核貸條件。' }, // i18n-ignore
@@ -403,8 +404,10 @@ export function scoreSession(session) {
   const total = gated ? 0 : skill + 20
   // 法規檢索:依違規旗標、提到的商品、客戶年齡,找出這次對練最相關的法規摘要
   const regs = retrieveRegs({ flags: flags.map((f) => f.id), products: [...mentioned], text: adv.join(' '), age: c.age, lowDiscovery: discovery < 12 })
+  // 產品 Q&A 檢索(改寫自法巴 POC 的 Q&A):依客戶問過的問題、提出疑慮的商品
+  const qa = retrieveQA({ clientText: session.msgs.filter((m) => m.role === 'client').map((m) => m.text).join(' '), advisorText: adv.join(' '), raised: raisedIds, products: [...mentioned], age: c.age })
   return {
-    regs, gated, skill,
+    regs, qa, gated, skill,
     // 踩到紅線的那幾句(給學員申請講師覆核用)
     flagLines: [...new Set(flags.map((f) => f.turn))].slice(0, 3).map((turn) => ({ turn, text: adv[turn - 1], flags: flags.filter((f) => f.turn === turn).map((f) => f.id) })),
     total, grade: gradeOf(total), parts,
@@ -477,10 +480,14 @@ export function offlineFeedback(session, score) {
   const missed = c.facts.filter((f) => !session.revealed.includes(f.id)).slice(0, 2)
   // 客戶問了、理專還沒回應的疑慮:示範說法直接回答它,不要給通用的句子
   const openObj = Object.keys(session.raised || {}).find((p) => !session.accepted?.[p])
+  // 先找產品 Q&A 裡對應這個問題的標準答案,沒有再用內建的說法
+  const openQ = openObj ? t(objectionFor(c, openObj)) : ''
+  const qaAns = openObj ? answerFor(objectionFor(c, openObj), openObj, c.age) : null
+  const openAns = qaAns ? [qaAns.a, qaAns.also?.a].filter(Boolean).join(' ') : openObj && BETTER[openObj] ? t(BETTER[openObj]) : ''
   let betterLine
   if (focus === 'compliance') betterLine = (score.flagLines[0]?.flags || score.flags).slice(0, 2).map((f) => t(FIX_LINE[f] || FIX_LINE.guarantee)).join(' ')
   else if (focus === 'discovery' && missed.length) betterLine = t(SKILL_LINE.discovery, { list: missed.map((f) => t(f.label)).join('、') })
-  else if (focus === 'objection' && openObj && BETTER[openObj]) betterLine = t('我了解您的顧慮。') + t(BETTER[openObj])
+  else if (focus === 'objection' && openAns) betterLine = t('我了解您的顧慮。') + openAns
   else if (focus === 'suitability' && target) betterLine = t(SKILL_LINE.suitability, { need: t(target.label) })
   else if (SKILL_LINE[focus] && focus !== 'discovery' && focus !== 'suitability') betterLine = t(SKILL_LINE[focus])
   else betterLine = key ? t(BETTER[key]) : t(BETTER.emergency)
@@ -490,6 +497,6 @@ export function offlineFeedback(session, score) {
     betterLine,
     betterFor: t(SCORE_PARTS.find((p) => p.id === focus).label),
     betterFix: focus === 'compliance' ? score.flagLines[0]?.text || '' : '',
-    betterAsk: focus === 'objection' && openObj && BETTER[openObj] ? t(objectionFor(c, openObj)) : '',
+    betterAsk: focus === 'objection' && openAns ? openQ : '',
   }
 }

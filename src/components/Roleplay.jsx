@@ -165,7 +165,7 @@ function Session({ client, aiOn, onBack, onRetry, onClose, onScored, appealCtx }
     if (!aiOn) return
     const out = await ai.roleplayReview({
       client: payload(client), history: session.msgs,
-      score: { total: score.total, gated: score.gated, focus: fb0.betterFor, fix: fb0.betterFix, ask: fb0.betterAsk, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs },
+      score: { total: score.total, gated: score.gated, focus: fb0.betterFor, fix: fb0.betterFix, ask: fb0.betterAsk, parts: score.parts.map((p) => ({ label: p.label, score: p.score, max: p.max })), notes: score.parts.flatMap((p) => p.notes), regs: score.regs, qa: (score.qa || []).map(({ q, a }) => ({ q, a })) },
     })
     if (out) onScored?.(score, { strengths: out.strengths || [], improve: out.improve || [], betterLine: out.betterLine || '' })
     setResult((r) => ({
@@ -281,6 +281,15 @@ function Result({ score, feedback, aiTag, loading, appeal }) {
             <div key={r.id} className="rp-reg"><b>{r.src}・{r.title}</b><p>{r.text}</p></div>
           ))}
           <small className="muted">{t('教學摘要,實際以主管機關公告條文為準。')}</small>
+        </div>
+      )}
+      {score.qa?.length > 0 && (
+        <div className="rp-regs rp-qa">
+          <h4>💬 {t('客戶常問的問題(系統檢索)')}</h4>
+          {score.qa.map((r) => (
+            <div key={r.id} className="rp-reg"><b>{t('客戶問:')}{r.q}</b><p>{r.a}</p></div>
+          ))}
+          <small className="muted">{t('改寫自法巴人壽 POC 情境的 Q&A({list}),已去掉真實商品名稱與費率;實際以商品條款為準。', { list: [...new Set(score.qa.flatMap((r) => r.poc))].join('、') })}</small>
         </div>
       )}
     </section>

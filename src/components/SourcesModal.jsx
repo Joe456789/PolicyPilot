@@ -1,5 +1,6 @@
 import { FACTS } from '../game/facts.js'
 import { REGS } from '../game/regs.js'
+import { QA } from '../game/qa.js'
 import { CONCEPTS, TEST_ABOUT } from '../game/assess.js'
 import { FIRST_YEAR, LAST_YEAR } from '../game/history.js'
 import { LESSONS } from '../game/classroom.js'
@@ -81,6 +82,12 @@ export default function SourcesModal({ onClose }) {
           <summary>⚖️ {t('法規摘要')}</summary>
           <p className="muted small">{t('對練後顯示的法規,都從下面這幾則教學摘要裡挑(依違規話術、提到的商品、客戶年齡),AI 教練也只能引用這些內容。實際以主管機關公告條文為準。')}</p>
           <ul>{REGS.map((r) => <li key={r.id}><b>{t(r.src)}</b> · {t(r.title)}</li>)}</ul>
+        </details>
+
+        <details className="case-why">
+          <summary>💬 {t('客戶常問的問題(產品 Q&A)')}</summary>
+          <p className="muted small">{t('改寫自法巴人壽 POC 規格 7 個情境的 Q&A 與面談重點。去掉了真實商品名稱、費率、金額門檻與服務名稱,只留「客戶常問什麼、理專該怎麼誠實回答」。對練後依客戶問過的問題挑出最相關的幾則;客戶提出疑慮、理專沒回應時,示範說法也用這裡的答案,AI 教練也只能引用這些內容。')}</p>
+          <ul>{QA.map((q) => <li key={q.id}><b>{t(q.q)}</b> · {q.poc.join('、')}</li>)}</ul>
         </details>
 
         <details className="case-why">
